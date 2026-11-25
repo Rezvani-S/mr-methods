@@ -1,0 +1,14 @@
+---
+title: "segmentation"
+format: html
+editor: visual
+---
+
+## Segmentation
+
+Importing the dataset
+
+```{r}
+seg <- read.csv("http://r-marketing.r-forge.r-project.org/data/rintro-chapter5.csv")
+str(seg)
+```
