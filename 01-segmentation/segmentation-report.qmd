@@ -74,8 +74,8 @@ persona_chart <- function(seg, n_top = 4) {
 
 - **Four distinct customer groups** drive the market: Price-driven switchers (`r share_of(seg_levels[1])`), Family organisers (`r share_of(seg_levels[2])`), TV traditionalists (`r share_of(seg_levels[3])`) and Content enthusiasts (`r share_of(seg_levels[4])`).
 - **Attitudes, not demographics, separate them:** age and income identify the right group for only `r pct(res$acc_demo)` of people.
-- **Two growth levers (DRAFT):** a premium offer for Content enthusiasts, and a cheaper ad-supported tier to keep Price-driven switchers.
-- **One risk (DRAFT):** TV traditionalists are the least satisfied group and stream mainly because others at home do.
+- **Two growth levers:** a premium offer for Content enthusiasts, and a cheaper ad-supported tier to keep Price-driven switchers.
+- **One risk:** TV traditionalists are the least satisfied group and stream mainly because others at home do.
 - **An `r length(res$tool_items)`-question typing tool** assigns new customers to a group with `r pct(res$acc_tool)` accuracy.
 
 ::: {.notes}
