@@ -1,0 +1,426 @@
+---
+title: "Week 3: Making it usable — segment a survey and build a typing tool"
+subtitle: "Module 1, Segmentation"
+author: "Saeed Rezvani"
+format:
+  html:
+    toc: true
+execute:
+  warning: false
+  message: false
+---
+
+## Why this week matters
+
+A segmentation that lives only in your R session is worth nothing to a client. To be used, it
+needs two things:
+
+1. **A typing tool**: a short set of questions (usually 6 to 10) that assigns *any new person*
+   to a segment. Clients put it into future surveys, their CRM, or a website quiz. This is
+   what makes segments **accessible** (remember the four criteria).
+2. **A deliverable**: segment sizes, profiles, personas and a recommendation on whom to target.
+
+This week also moves from textbook data to something that looks like a **real client project**,
+the start of your portfolio study.
+
+### The brief (mock client)
+
+> *A streaming service wants to understand its market in Germany. It ran an online survey
+> (n = 1,200) with 18 attitude statements (1 = strongly disagree, 5 = strongly agree) and basic
+> demographics. It wants (1) a segmentation, (2) a short typing tool to classify customers in
+> future surveys, and (3) a recommendation on which segments to prioritise.*
+
+The data are simulated (see `R/simulate_streaming_survey.R`). There are hidden "true" segments
+again, saved separately, so you can check your work at the end. **Don't open the truth file or
+the simulation code until Part C**; treat this like a real project where you don't know the answer.
+
+## Step 0: Packages
+
+```{r}
+library(nnet)          # multinom(): multinomial logit
+library(randomForest)  # variable importance 
+library(cluster)
+library(factoextra)
+library(mclust)
+library(tidyverse)     # last, so dplyr/purrr win name clashes
+```
+
+## Step 1: Get the data
+
+```{r}
+survey_path <- "../data/streaming_survey.csv"
+truth_path  <- "../data/streaming_truth.csv"
+items_path  <- "../data/streaming_items.csv"
+
+if (!file.exists(survey_path)) {
+  source("../R/simulate_streaming_survey.R")
+  sim <- simulate_streaming_survey(n = 1200, seed = 2026)
+  write_csv(sim$survey, survey_path)
+  write_csv(sim$truth,  truth_path)
+  write_csv(sim$items,  items_path)
+}
+
+survey <- read_csv(survey_path, show_col_types = FALSE)
+items  <- read_csv(items_path,  show_col_types = FALSE)
+item_cols <- items$item
+
+glimpse(survey)
+items
+```
+
+Always look at the answer distributions first. Do any items have almost no variance (everyone
+answers 3)? Those can't separate anyone.
+
+```{r}
+survey |>
+  select(all_of(item_cols)) |>
+  pivot_longer(everything(), names_to = "item", values_to = "answer") |>
+  ggplot(aes(answer)) +
+  geom_bar() +
+  facet_wrap(~ item, ncol = 6) +
+  theme_minimal()
+```
+
+# Part A: The segmentation (a quick replay of Weeks 1 and 2)
+
+## Step 2: Choose k
+
+We segment on the **18 attitude items** (the basis variables). Demographics are kept aside as
+descriptors, the lesson from Week 1.
+
+```{r}
+X <- scale(survey[, item_cols])
+
+fviz_nbclust(X, kmeans, method = "silhouette", k.max = 8, nstart = 25)
+
+bic <- mclustBIC(X, G = 1:8, modelNames = "EEI")
+plot(bic)
+summary(bic)
+```
+
+> **Your turn 1.** Which k do the silhouette and the mixture model BIC point to? Do they agree?
+>
+> *Answer:* BIC improves sharply up to four segments and then levels off; the small gains beyond four (about 100 BIC points at most) are not meaningful at this sample size. Average silhouette is stable from three to four segments and drops clearly after four. Both criteria point to four segments as the most detailed solution that remains well separated.
+
+## Step 3: Fit and profile
+
+Use k-means with your chosen k (change `k_final`). For Likert items, the index scores from
+Week 1 are awkward (an index on a 1–5 scale exaggerates small shifts), so here we show the
+**difference from the total mean in scale points**: +1.0 means the segment agrees one full
+point more than average.
+
+```{r}
+k_final <- 4
+
+set.seed(2026)
+km <- kmeans(X, centers = k_final, nstart = 25)
+survey <- survey |> mutate(segment = factor(paste0("S", km$cluster)))
+
+count(survey, segment) |> mutate(share = n / sum(n))
+```
+
+```{r}
+total_means <- colMeans(survey[, item_cols])
+
+profile_long <- survey |>
+  group_by(segment) |>
+  summarise(across(all_of(item_cols), mean)) |>
+  pivot_longer(-segment, names_to = "item", values_to = "seg_mean") |>
+  mutate(diff = seg_mean - total_means[item]) |>
+  left_join(items, by = "item") |>
+  mutate(label = factor(label, levels = rev(items$label)))
+
+ggplot(profile_long, aes(segment, label, fill = diff)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = sprintf("%+.1f", diff)), size = 3) +
+  scale_fill_gradient2(low = "#b2182b", mid = "white", high = "#2166ac",
+                       midpoint = 0, limits = c(-2, 2)) +
+  labs(x = NULL, y = NULL, fill = "vs. total\n(scale points)",
+       title = "Segment profiles: agreement vs. total sample") +
+  theme_minimal()
+```
+
+Descriptors: how do the segments differ on demographics?
+
+```{r}
+survey |>
+  group_by(segment) |>
+  summarise(n = n(),
+            age = mean(age), female = mean(female),
+            kids_at_home = mean(kids_at_home), income_k = mean(income_k))
+```
+
+> **Your turn 2.** Name each segment (2 to 4 words, client language). Which items define each one?
+>
+> *Answer:* 
+S1 (29%)	Price-driven switchers -	Value-focused and loyal to the deal, not the brand. Would switch to save a few euros and don't mind ads. Younger, lower income.
+S2 (24%)	Family organisers      -	Streaming is a household service: kids' content, parental controls and shared accounts matter most. Highest income, mostly with kids at home.
+S3 (20%)	TV traditionalists	   -  Prefer traditional TV and find apps confusing. Often stream only because someone else at home does. Older, least satisfied.
+S4 (27%)	Content enthusiasts	   -  Watch new releases right away, pay for exclusives, quality and no ads, and talk about shows. Youngest, good income.
+
+Put your names in here and rerun, so the rest of the notebook uses them:
+
+```{r}
+seg_names <- c(S1 = "Price-driven switchers", S2 = "Family organisers", S3 = "TV traditionalists", S4 = "Content enthusiasts")
+
+survey <- survey |>
+  mutate(segment_name = factor(seg_names[as.character(segment)], levels = seg_names))
+```
+
+# Part B: The typing tool
+
+The question now is: **with how few questions can we reproduce the segment assignment
+accurately?** The target is the segment from Part A. The tool's job is to reproduce *our*
+segmentation, not to discover new structure.
+
+The classic agency approach:
+
+1. Split the data into a **training** part (to build the tool) and a **hold-out** part (to test it).
+   Accuracy on the data you trained on is always too optimistic.
+2. Rank the items by how useful they are for predicting segment membership.
+3. Fit a **multinomial logit** (a logistic regression with more than two outcomes) on the top
+   items, adding one at a time, and watch hold-out accuracy.
+4. Pick the smallest set that gets close to the full-model accuracy.
+
+## Step 4: Train / hold-out split
+
+```{r}
+set.seed(2026)
+train_idx <- sample(nrow(survey), size = round(0.7 * nrow(survey)))
+
+model_data <- survey |> select(segment_name, all_of(item_cols), age, female, kids_at_home, income_k)
+train <- model_data[train_idx, ]
+test  <- model_data[-train_idx, ]
+
+c(train = nrow(train), test = nrow(test))
+```
+
+## Step 5: Benchmarks
+
+Two reference points before we shorten anything.
+
+```{r}
+accuracy <- function(fit, data) mean(predict(fit, newdata = data) == data$segment_name)
+
+fit_all   <- multinom(reformulate(item_cols, "segment_name"), data = train, trace = FALSE, maxit = 500)
+fit_demo  <- multinom(segment_name ~ age + female + kids_at_home + income_k, data = train, trace = FALSE)
+
+tibble(
+  model    = c("All 18 attitude items", "Demographics only", "Guess the largest segment"),
+  accuracy = c(accuracy(fit_all, test), accuracy(fit_demo, test),
+               max(table(train$segment_name)) / nrow(train))
+)
+```
+
+The last row is the **no-information baseline**: always guessing the biggest segment. Any tool
+must beat it clearly.
+
+> **Your turn 3.** How well do demographics alone classify people? What does that tell a client
+> who wants to "just target by age and income"?
+>
+> *Answer:* Demographics alone classify 66% of respondents correctly: better than guessing (29%), but one in three would still be misclassified, so a campaign targeted by age and income would reach the wrong segment a third of the time. The attitude items reach 97%. The segments are defined by attitudes, so a few attitude questions are needed to identify them reliably; demographics are useful for describing segments and choosing media, but not sufficient for assigning people.
+
+Comapring the segmentation accuracy of the demographics only vs actual segments
+```{r}
+table(predicted = predict(fit_demo, test), actual = test$segment_name)
+```
+
+
+## Step 6: Rank the items
+
+A random forest builds hundreds of decision trees. Its **importance** score asks: *if we
+scramble this item's answers, how much does prediction accuracy drop?* A big drop means the item
+matters. We compute it on the training data only, so the hold-out stays untouched.
+
+```{r}
+set.seed(2026)
+rf <- randomForest(x = as.data.frame(train[, item_cols]), y = train$segment_name,
+                   ntree = 500, importance = TRUE)
+
+imp <- importance(rf, type = 1)   # mean decrease in accuracy
+ranked_items <- rownames(imp)[order(imp[, 1], decreasing = TRUE)]
+
+tibble(item = rownames(imp), importance = imp[, 1]) |>
+  left_join(items, by = "item") |>
+  mutate(label = fct_reorder(label, importance)) |>
+  ggplot(aes(importance, label)) +
+  geom_col() +
+  labs(x = "Mean decrease in accuracy", y = NULL, title = "Which items separate the segments?") +
+  theme_minimal()
+```
+
+## Step 7: How many items do we need?
+
+```{r}
+acc_by_k <- map_dfr(2:length(item_cols), \(k) {
+  vars <- ranked_items[1:k]
+  fit  <- multinom(reformulate(vars, "segment_name"), data = train, trace = FALSE, maxit = 500)
+  tibble(n_items = k, accuracy = accuracy(fit, test))
+})
+
+ggplot(acc_by_k, aes(n_items, accuracy)) +
+  geom_line() + geom_point() +
+  geom_hline(yintercept = accuracy(fit_all, test), linetype = "dashed") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Number of items in the typing tool", y = "Hold-out accuracy",
+       title = "Typing tool accuracy by number of items",
+       subtitle = "Dashed line: all 18 items") +
+  theme_minimal()
+```
+
+A common rule: take the smallest set within about **2 to 3 percentage points** of the full model.
+Agencies typically aim for **80% or more** accuracy, with 6 to 10 items.
+
+```{r}
+test_set <- function(vars) {
+  fit <- multinom(reformulate(vars, "segment_name"), data = train, trace = FALSE, maxit = 500)
+  accuracy(fit, test)
+}
+
+sets <- list(
+  "Top 5 (1-5)"              = c("f1", "q2", "p3", "f3", "t2"),
+  "hand-picked 5"          = c("f1", "q2", "p3", "t2", "c2"),
+  "hand-picked 6"   = c("f1", "q2", "p3", "t2", "c2", "c1"),
+  "Top 8"                    = ranked_items[1:8]
+)
+
+tibble(set = names(sets),
+       items = map_chr(sets, \(v) paste(v, collapse = ", ")),
+       accuracy = map_dbl(sets, test_set))
+```
+```{r}
+cv_acc <- map_dfr(1:50, \(r) {
+  set.seed(r)
+  idx <- sample(nrow(model_data), round(0.7 * nrow(model_data)))
+  tr <- model_data[idx, ]; te <- model_data[-idx, ]
+  map_dfr(5:10, \(k) {
+    fit <- multinom(reformulate(ranked_items[1:k], "segment_name"), data = tr, trace = FALSE, maxit = 500)
+    tibble(rep = r, n_items = k, acc = mean(predict(fit, te) == te$segment_name))
+  })
+})
+
+cv_acc |> group_by(n_items) |>
+  summarise(mean = mean(acc), sd = sd(acc), p05 = quantile(acc, .05), p95 = quantile(acc, .95))
+
+cv_acc |> pivot_wider(names_from = n_items, values_from = acc, names_prefix = "k") |>
+  summarise(share_7_worse_than_6 = mean(k7 < k6), share_8_worse_than_6 = mean(k8 < k6))
+```
+
+
+> **Your turn 4.** How many items do you choose, and which ones? What accuracy do you give up
+> compared with all 18? Do the chosen items cover every segment, or does one segment have no
+> "signature" item?
+>
+> *Answer:* We provide two versions. The recommended 8-item tool classifies 94% of hold-out respondents correctly. A short 6-item version (89%) is available where survey time is critical, e.g. website intercepts.
+
+## Step 8: The final tool and where it fails
+
+```{r}
+n_tool     <- 8   # set to your choice
+tool_items <- ranked_items[1:n_tool]
+
+fit_tool <- multinom(reformulate(tool_items, "segment_name"), data = train, trace = FALSE, maxit = 500)
+
+pred <- predict(fit_tool, newdata = test)
+conf <- table(predicted = pred, actual = test$segment_name)
+conf
+
+# Recall per segment: of the people truly in a segment, what share does the tool find?
+tibble(segment = colnames(conf),
+       recall  = diag(conf) / colSums(conf))
+```
+
+A confusion matrix is read like the cross-tables from Week 1: each **column** is the real
+segment and each **row** what the tool predicted. Off-diagonal cells are mistakes, and they
+show *which* segments get confused with each other.
+
+Typing a new respondent, the way a client would use it:
+
+```{r}
+new_person <- test[1, tool_items]
+new_person
+round(predict(fit_tool, newdata = new_person, type = "probs"), 2)
+```
+
+The tool gives a **probability** for each segment, not just a label. In practice, people with
+a top probability below about 0.5 are often flagged as "unclassified".
+
+Clients often want the tool in **Excel**. The multinomial logit is simple enough for that:
+for each segment, score = intercept + Σ (coefficient × answer); the segment with the highest
+score wins. Export the coefficients:
+
+```{r}
+coef(fit_tool)   # one row per segment (compared with the first, reference segment)
+write_csv(as_tibble(coef(fit_tool), rownames = "segment"),
+          "../data/typing_tool_coefficients.csv")
+```
+
+> **Your turn 5.** Which segment is hardest to identify, and which one does it get confused
+> with? Look back at the profile heat map: why?
+>
+> *Answer:* The tool is weakest for Price-driven switchers (92% correctly identified). Most errors classify them as TV traditionalists, because both segments are unwilling to pay for premium features such as exclusive content or ad-free viewing. For campaigns aimed at switchers, a small share of the target list will be traditionalists, which is a low-risk error since both respond to low-price offers.
+
+# Part C: Reality check
+
+Now you may look.
+
+```{r}
+truth <- read_csv(truth_path, show_col_types = FALSE)
+
+check <- survey |> select(resp_id, segment_name) |> left_join(truth, by = "resp_id")
+
+table(ours = check$segment_name, truth = check$true_segment)
+adjustedRandIndex(check$segment_name, check$true_segment)
+```
+
+> **Your turn 6.** How close is your segmentation to the truth? Did your names match the true
+> labels? Now you may open `R/simulate_streaming_survey.R`. Which item was designed to
+> separate nobody, and did your typing tool leave it out?
+>
+> *Answer:* ARI 0.91, and 1,160 of 1,200 people (96.7%) are in the right segment. Tags match closely. Climate impact was irrelevant and it was treated as such.
+
+# The client deliverable
+
+
+## Save results for the client report
+The report (`segmentation-report.qmd`) reads everything from one file, so it never re-runs the
+analysis. Run this once you are happy with the names and the tool.
+
+```{r}
+short_items <- c("f1", "q2", "p3", "t2", "c2", "c1")   # the short version
+
+fit_tool8 <- multinom(reformulate(ranked_items[1:8], "segment_name"), data = train, trace = FALSE, maxit = 500)
+fit_short <- multinom(reformulate(short_items, "segment_name"),      data = train, trace = FALSE, maxit = 500)
+
+saveRDS(list(
+  survey       = survey,
+  items        = items,
+  ranked_items = ranked_items,
+  tool_items   = ranked_items[1:8],
+  short_items  = short_items,
+  acc_full18   = accuracy(fit_all, test),
+  acc_demo     = accuracy(fit_demo, test),
+  acc_tool     = accuracy(fit_tool8, test),
+  acc_short    = accuracy(fit_short, test),
+  conf_tool    = table(predicted = predict(fit_tool8, newdata = test), actual = test$segment_name),
+  acc_by_k     = acc_by_k,
+  n_train      = nrow(train),
+  n_test       = nrow(test)
+), "../data/week3_results.rds")
+```
+
+Next session we turn this into a short client report (a separate Quarto document). Prepare the
+content here:
+
+1. **Segment sizes** (table or bar chart).
+2. **Profile heat map**: rerun Step 3 with your names in the columns.
+3. **Personas**: per segment, a name, size, a one-line description, 2 or 3 defining attitudes,
+   and the demographic tilt.
+4. **Typing tool**: the items, accuracy on the hold-out, and a note on which segment is hardest.
+5. **Recommendation**: which 1 or 2 segments to prioritise, and why (size, value, reachability).
+
+Draft your personas and recommendation below.
+
+- 
+- 
+- 

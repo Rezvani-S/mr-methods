@@ -1,0 +1,329 @@
+---
+title: "Week 2: Latent class and latent profile analysis"
+subtitle: "Module 1, Segmentation"
+author: "Saeed Rezvani"
+format:
+  html:
+    toc: true
+execute:
+  warning: false
+  message: false
+---
+
+## Why this week matters
+
+Last week k-means drew hard, sharp borders, and it split people on single yes/no columns
+(gender, subscribe, ownHome). Model-based methods fix much of that. They assume the sample is
+a **mixture of hidden groups**, each with its own response pattern, and estimate:
+
+- how big each group is,
+- what each group typically answers (the *profile*),
+- for every respondent, the **probability** of belonging to each group, instead of a hard label.
+
+Two family members, same idea:
+
+| | Items are... | Each class is described by... | R package |
+|---|---|---|---|
+| **LCA** (latent class analysis) | categorical (yes/no, Likert as categories) | probability of each answer | `poLCA` |
+| **LPA** (latent profile analysis) | continuous (scale scores) | means (and variances) | `tidyLPA` (uses `mclust`) |
+
+Key assumption for both: **local independence**. Inside a class, the items are unrelated;
+all the correlation between items in the full sample comes from people being in different
+classes.
+
+**How to choose the number of classes.** Unlike k-means you get proper fit statistics:
+
+- **BIC** (lower is better). The main criterion in practice. Penalises extra classes.
+- **AIC** (lower is better). Penalises less, so it tends to pick more classes.
+- **Entropy** (0 to 1, higher is better). How cleanly people are assigned. Above 0.8 is good.
+  It is about classification quality, not about whether k is right.
+- **Smallest class at least about 5%.** A class of 3% is rarely worth a marketing budget.
+- **Interpretability.** A segment is interpretable if you can describe who is in it, in a sentence a marketer recognises, and say how they differ from everyone else.
+
+
+## Step 0: Packages
+
+```{r}
+library(poLCA)
+library(tidyLPA)
+library(mclust)  # adjustedRandIndex
+library(tidyverse)
+```
+
+# Part A: LCA on survey items (`poLCA::values`)
+
+## Step 1: The data
+
+`values` is a classic dataset: 216 respondents answering 4 yes/no-type items (A to D) about
+whether they would favour a friend over the rules in four situations. Answers are coded 1 and 2.
+Run `?values` to read the item wording.
+
+```{r}
+data(values)
+head(values)
+values |> pivot_longer(everything()) |> count(name, value)
+```
+
+`poLCA` needs items coded as whole numbers starting at 1, which this already is.
+
+## Step 2: Fit 1 to 4 classes
+
+`nrep = 10` restarts the estimation 10 times from random starting values and keeps the best,
+because LCA can get stuck in a local optimum (like k-means with `nstart`).
+
+```{r}
+f <- cbind(A, B, C, D) ~ 1
+
+set.seed(2026)
+lca_fits <- map(1:4, \(k) poLCA(f, data = values, nclass = k, nrep = 10, verbose = FALSE))
+```
+
+A helper for entropy (poLCA does not report it):
+
+```{r}
+lca_entropy <- function(fit) {
+  p <- fit$posterior
+  k <- ncol(p)
+  if (k == 1) return(NA_real_)
+  1 - sum(-p * log(pmax(p, 1e-12))) / (nrow(p) * log(k))
+}
+
+lca_fit_table <- tibble(
+  classes        = 1:4,
+  bic            = map_dbl(lca_fits, "bic"),
+  aic            = map_dbl(lca_fits, "aic"),
+  resid_df       = map_dbl(lca_fits, "resid.df"),
+  entropy        = map_dbl(lca_fits, lca_entropy),
+  smallest_class = map_dbl(lca_fits, \(fit) min(fit$P))
+)
+lca_fit_table
+```
+
+**About `resid_df`.** 4 yes/no items give only 2^4 = 16 possible answer patterns, so 15 pieces of
+information. Each class costs 4 item probabilities plus 1 size parameter. 3 classes use
+14 parameters (fine), 4 classes need 19, which is more than the data can identify, so
+`resid_df` goes negative and R warns you. That model is **not identified**: its numbers are
+meaningless. This is why the plan's "1 to 5 classes" stops at 4 on this dataset. With few
+items, you can only find a few classes.
+
+> **Your turn 1.** Which number of classes does BIC prefer? Does AIC agree? What is the
+> entropy and the smallest class share of your choice?
+>
+> *Answer:* 2 Classes seems to fit best, both AIC and BIC are at their lowest relative values and the entropy is .719 which is again the highest and relatively close to the .8 ideal, and it identifies a majority class of 72% and a minority of about 28% wich is again not too small to be irrelevant.
+Revised:
+Two classes fit best: both BIC and AIC reach their minimum at k = 2, and a third class worsens fit. The solution splits the sample 72% / 28%, so both classes are substantial. Classification quality is acceptable (entropy 0.72), though slightly below the 0.8 benchmark, meaning some respondents sit between the classes.
+
+## Step 3: Look at the profiles
+
+Each class is described by the probability of answering 1 on each item. Change `best` to your
+choice.
+
+```{r}
+best <- lca_fits[[2]]
+
+item_probs <- imap_dfr(best$probs, \(m, item) tibble(
+  class = paste0("Class ", seq_len(nrow(m)), " (", round(100 * best$P), "%)"),
+  item  = item,
+  p_answer_1 = m[, 1]
+))
+
+ggplot(item_probs, aes(item, p_answer_1, colour = class, group = class)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Item", y = "P(answer = 1)", colour = NULL,
+       title = "LCA class profiles") +
+  theme_minimal()
+```
+
+How to read it: each line is a class. Lines that are far apart on an item mean that item
+separates the classes. Lines that run parallel mean the classes differ in *degree* (some
+people are just more "1-ish" on everything), not in *kind*.
+
+How confidently is each person classified?
+
+```{r}
+tibble(max_posterior = apply(best$posterior, 1, max)) |>
+  ggplot(aes(max_posterior)) +
+  geom_histogram(bins = 20) +
+  labs(x = "Probability of the assigned class", y = "Respondents") +
+  theme_minimal()
+```
+
+> **Your turn 2.** Do the classes differ in kind or in degree? Give each class a short name.
+>
+> *Answer:* The classes differ in degree, not in kind. One class is more likely to protect the friend on every item, so the profiles never cross. "Rule-followers" (28%) mostly side with the rule, while "Loyal to friends" (72%) are much more willing to bend it. Even the loyal class rarely protects a friend when another person was harmed (item A), which suggests a shared limit to loyalty.
+
+# Part B: LPA on continuous attitude scores (`tidyLPA::pisaUSA15`)
+
+## Step 4: The data
+
+There is no public consumer attitude battery bundled with R, so we use a stand-in:
+`pisaUSA15`, US students' attitude scores towards science from PISA 2015. Treat the scales
+as if they were an attitude battery in a consumer survey (for example "interest in
+sustainability", "enjoys cooking"). 
+
+```{r}
+set.seed(2026)
+pisa <- pisaUSA15 |>
+  select(broad_interest, enjoyment, self_efficacy) |>
+  na.omit() |>
+  mutate(across(everything(), \(x) as.numeric(scale(x))))  # standardise, as in Week 1
+
+summary(pisa)
+```
+
+## Step 5: Fit 1 to 5 profiles
+
+`models = 1` means every profile has the same variance on each variable and no correlations
+inside a profile. It is the simplest model and the closest cousin of k-means.
+`models = 2` lets the variances differ between profiles.
+
+```{r}
+lpa <- pisa |>
+  estimate_profiles(1:5, models = c(1, 2))
+
+lpa1 <- estimate_profiles(pisa, 1:5, models = 1)
+lpa2 <- estimate_profiles(pisa, 1:3, models = 2)
+
+# Model 2 with 4+ profiles did not converge, so it was not considered.
+bind_rows(get_fit(lpa1), get_fit(lpa2)) |>
+  select(Model, Classes, BIC, AIC, Entropy, prob_min, n_min, BLRT_p)
+
+```
+
+New columns:
+
+- `prob_min`: the lowest average assignment probability of any profile. Below about 0.8
+  means one profile is fuzzy.
+- `n_min`: the share of the smallest profile. Our 5% rule.
+- `BLRT_p`: bootstrap test of "k profiles vs k-1". Small p means k fits better than k-1.
+
+```{r}
+lpa_bic <- mclustBIC(pisa, G = 1:5, modelNames = c("EEI", "VVI"))
+summary(lpa_bic)   # top 3 models
+lpa_bic            # full table
+plot(lpa_bic)
+```
+
+Plot the profiles of your chosen solution (change the name to match):
+
+```{r}
+lpa_best <- lpa[["model_1_class_4"]]
+plot_profiles(lpa_best)
+lpa_best <- lpa[["model_1_class_3"]]
+plot_profiles(lpa_best)
+
+```
+
+> **Your turn 3.** Which model and number of profiles do you pick, and why? Name the profiles.
+>
+> *Answer:* Statistically, four or five profiles fit best, but the four-profile solution mainly splits respondents by their enjoyment score, with little difference on the other two scales. Three profiles give distinct attitude types that differ across all three measures, so we use three (VVI model: profile-specific variances, BIC 41,136, entropy 0.82).
+
+## Step 6: LPA vs. k-means on the same data
+
+```{r}
+k_lpa <- 3   # set to your number of profiles
+
+lpa_class <- get_data(lpa_best)$Class
+
+set.seed(2026)
+km_pisa <- kmeans(pisa, centers = k_lpa, nstart = 25)
+
+table(LPA = lpa_class, kmeans = km_pisa$cluster)
+adjustedRandIndex(lpa_class, km_pisa$cluster)
+
+pisa |>
+  mutate(LPA = factor(lpa_class), kmeans = factor(km_pisa$cluster)) |>
+  pivot_longer(c(LPA, kmeans), names_to = "method", values_to = "group") |>
+  count(method, group) |>
+  group_by(method) |>
+  mutate(share = n / sum(n))
+```
+
+```{r}
+pisa |> mutate(g = lpa_class) |> group_by(g) |> summarise(across(everything(), mean))
+pisa |> mutate(g = km_pisa$cluster) |> group_by(g) |> summarise(across(everything(), mean))
+```
+
+Why they can disagree:
+
+- k-means gives **hard** assignments and prefers groups of **similar size and spread**.
+- LPA gives **probabilities**, and the profiles may differ in size (and in spread, in model 2).
+  A small, extreme group survives in LPA but gets swallowed by k-means.
+- With `models = 1`, LPA is close to a "soft" k-means, so expect high agreement there.
+
+> **Your turn 4.** Where do the two methods disagree (which groups, what sizes)? Which
+> solution would you show a client, and why?
+>
+> *Answer:* Both methods find the same two distinct groups, "Keen but unsure" and "Capable but uninterested", and differ only on the large middle group. Because k-means assumes equally spread groups, it reassigns about 1,280 middle respondents to the two edge groups, enlarging them (17% → 33% and 16% → 22%) but diluting their profiles: the enthusiasm of "Keen but unsure" drops by almost half.
+
+> We recommend the LPA solution: its two target groups are sharply defined, so messages can be tailored precisely. If the goal is broader reach rather than precision, the k-means grouping offers larger audiences, at the cost of a less distinct profile and probably lower response.
+
+# Part C: Back to last week's puzzle
+
+Last week k-means could not separate **Suburb mix** from **Moving up**, because the
+difference sits in yes/no variables. LCA is built for categorical data, so let's try it on the
+Chapman and Feit data, with age, income and kids grouped into categories.
+
+```{r}
+seg_raw  <- read.csv("C:/Users/saeed/OneDrive/Desktop/Apply/Job/R learning Plan/rintro-chapter5.csv", stringsAsFactors = TRUE)
+seg_true <- seg_raw$Segment
+
+tertile <- function(x) as.integer(cut(x, quantile(x, c(0, 1/3, 2/3, 1)), include.lowest = TRUE))
+
+seg_cat <- seg_raw |>
+  transmute(
+    age       = tertile(age),                     # 1 young, 2 middle, 3 older
+    income    = tertile(income),                  # 1 low, 2 middle, 3 high
+    kids      = as.integer(pmin(kids, 3) + 1),    # 1 = none ... 4 = 3 or more
+    gender    = as.integer(gender),               # 1 Female, 2 Male
+    ownHome   = as.integer(ownHome),              # 1 no, 2 yes
+    subscribe = as.integer(subscribe)             # 1 no, 2 yes
+  )
+
+f_seg <- cbind(age, income, kids, gender, ownHome, subscribe) ~ 1
+
+set.seed(2026)
+seg_lca <- map(2:6, \(k) poLCA(f_seg, data = seg_cat, nclass = k, nrep = 10, verbose = FALSE))
+
+tibble(
+  classes        = 2:6,
+  bic            = map_dbl(seg_lca, "bic"),
+  entropy        = map_dbl(seg_lca, lca_entropy),
+  smallest_class = map_dbl(seg_lca, \(fit) min(fit$P)),
+  ARI_vs_truth   = map_dbl(seg_lca, \(fit) adjustedRandIndex(fit$predclass, seg_true))
+)
+```
+
+Cross-tab of the 4-class LCA with the truth:
+
+```{r}
+table(LCA = seg_lca[[3]]$predclass, true_segment = seg_true)
+```
+
+Remember your Week 1 ARI numbers (version A: all 6 variables, version B: life stage only)
+and compare.
+
+> **Your turn 5.** Does BIC pick 4 classes? Does LCA separate Suburb mix from Moving up
+> better than k-means did? Why might a categorical model help here, and what did we lose
+> by cutting age and income into thirds?
+>
+> *Answer:* BIC does not pick four classes: it is lowest at two (3,135), with three almost tied (3,140). Agreement with the true segments, however, peaks at three classes (ARI 0.58) and is 0.51 at four. The best-fitting model is not the one closest to the truth, so fit statistics alone should not decide the number of segments.
+
+> The four-class LCA recovers Travelers (77 of 80) and Urban hip (48 of 50) almost perfectly, and one class is mostly Suburb mix (51 of 71). The remaining class still blends Moving up and Suburb mix (46 and 39). This is a partial improvement on k-means.
+
+> A categorical model helps because it describes each class by answer probabilities (for example, 60% female) rather than distances, so yes/no variables such as gender and subscription can shift a class partly without splitting the sample on them. That matters here, because Moving up and Suburb mix differ in degree on these variables, not absolutely.
+
+> Cutting age and income into thirds cost us three things. Differences within each band were lost. The cut points are arbitrary rather than meaningful life stages. And because LCA treats the bands as unordered, it needs more parameters, so with only 300 respondents BIC leans toward fewer classes. A mixed-type mixture model (e.g. VarSelLCM), which keeps age and income continuous, would be the natural next step.
+
+## Client summary (3 to 5 bullets)
+
+Pick the Part C solution you trust most and write it for a marketing manager. Give each
+segment a name, its size, and one line on what makes it different. Leave the methods for an
+appendix.
+
+- Four customer groups: settled older homeowners (27%), young urban renters (20%), suburban families (24%) and young growing families (29%).
+- Young urban renters are the strongest subscribers and are clearly distinct, making them the best target for acquisition campaigns.
+- Settled older homeowners are a well-defined, affluent group with average subscription. Test whether a premium offer lifts uptake.
+- The two family groups overlap considerably. Treat them as one "families" audience until further research (e.g. attitudes or media use) shows a reliable split.

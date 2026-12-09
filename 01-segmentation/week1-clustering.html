@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.19">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Saeed Rezvani">
+
+<title>Week 1: Distance-based clustering</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="week1-clustering_files/libs/clipboard/clipboard.min.js"></script>
+<script src="week1-clustering_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="week1-clustering_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="week1-clustering_files/libs/quarto-html/popper.min.js"></script>
+<script src="week1-clustering_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="week1-clustering_files/libs/quarto-html/anchor.min.js"></script>
+<link href="week1-clustering_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="week1-clustering_files/libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="week1-clustering_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="week1-clustering_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="week1-clustering_files/libs/bootstrap/bootstrap-215b371544c282197b31c8aa00ce3677.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+
+</head>
+
+<body class="quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#why-this-week-matters" id="toc-why-this-week-matters" class="nav-link active" data-scroll-target="#why-this-week-matters">Why this week matters</a></li>
+  <li><a href="#step-0-packages" id="toc-step-0-packages" class="nav-link" data-scroll-target="#step-0-packages">Step 0: Packages</a></li>
+  <li><a href="#step-1-get-and-prepare-the-data" id="toc-step-1-get-and-prepare-the-data" class="nav-link" data-scroll-target="#step-1-get-and-prepare-the-data">Step 1: Get and prepare the data</a></li>
+  <li><a href="#step-3-k-means-for-k-2-to-7" id="toc-step-3-k-means-for-k-2-to-7" class="nav-link" data-scroll-target="#step-3-k-means-for-k-2-to-7">Step 3: k-means for k = 2 to 7</a></li>
+  <li><a href="#step-4-choosing-k" id="toc-step-4-choosing-k" class="nav-link" data-scroll-target="#step-4-choosing-k">Step 4: Choosing k</a></li>
+  <li><a href="#step-5-profile-the-segments" id="toc-step-5-profile-the-segments" class="nav-link" data-scroll-target="#step-5-profile-the-segments">Step 5: Profile the segments</a></li>
+  <li><a href="#step-6-reality-check-against-the-true-segments" id="toc-step-6-reality-check-against-the-true-segments" class="nav-link" data-scroll-target="#step-6-reality-check-against-the-true-segments">Step 6: Reality check against the true segments</a></li>
+  <li><a href="#stretch-optional-a-better-distance-for-mixed-data" id="toc-stretch-optional-a-better-distance-for-mixed-data" class="nav-link" data-scroll-target="#stretch-optional-a-better-distance-for-mixed-data">Stretch (optional): a better distance for mixed data</a></li>
+  <li><a href="#client-summary-3-to-5-bullets" id="toc-client-summary-3-to-5-bullets" class="nav-link" data-scroll-target="#client-summary-3-to-5-bullets">Client summary (3 to 5 bullets)</a></li>
+  </ul>
+</nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Week 1: Distance-based clustering</h1>
+<p class="subtitle lead">Module 1, Segmentation</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Saeed Rezvani </p>
+          </div>
+  </div>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="why-this-week-matters" class="level2">
+<h2 class="anchored" data-anchor-id="why-this-week-matters">Why this week matters</h2>
+<p>A segmentation splits customers into groups that are similar inside and different between. Distance-based clustering (hierarchical and k-means) is the classic agency workhorse: fast, easy to explain, and the baseline every other method gets compared with.</p>
+<p>Three ideas to hold on to:</p>
+<ol type="1">
+<li><strong>Distance drives everything.</strong> Clustering groups people who are close. If one variable has a big range (income in euros) and another a small one (number of kids), the big one dominates the distance. That is why we standardise first.</li>
+<li><strong>The algorithm always finds clusters</strong>, even in random noise. Your job is to decide whether they are real and useful, not just whether R produced them.</li>
+<li><strong>“Best k” is a judgement call</strong>, backed by several statistics plus whether a client can name, size and target the groups.</li>
+</ol>
+</section>
+<section id="step-0-packages" class="level2">
+<h2 class="anchored" data-anchor-id="step-0-packages">Step 0: Packages</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cluster)     <span class="co"># daisy, pam, silhouette, clusGap</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(factoextra)  <span class="co"># nice plots for clustering</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-1-get-and-prepare-the-data" class="level2">
+<h2 class="anchored" data-anchor-id="step-1-get-and-prepare-the-data">Step 1: Get and prepare the data</h2>
+<p>The data are simulated consumers from Chapman and Feit, chapter 5. We save a copy in <code>data/</code> the first time, so the notebook keeps working offline and is reproducible.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>data_path <span class="ot">&lt;-</span> <span class="st">"C:/Users/saeed/OneDrive/Desktop/Apply/Job/R learning Plan/rintro-chapter5.csv"</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(data_path)) {</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">download.file</span>(</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"http://r-marketing.r-forge.r-project.org/data/rintro-chapter5.csv"</span>,</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">destfile =</span> data_path</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>seg_raw <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(data_path, <span class="at">stringsAsFactors =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(seg_raw)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 300
+Columns: 7
+$ age       &lt;dbl&gt; 47.31613, 31.38684, 43.20034, 37.31700, 40.95439, 43.03387, …
+$ gender    &lt;fct&gt; Male, Male, Male, Female, Female, Male, Male, Male, Female, …
+$ income    &lt;dbl&gt; 49482.81, 35546.29, 44169.19, 81041.99, 79353.01, 58143.36, …
+$ kids      &lt;int&gt; 2, 1, 0, 1, 3, 4, 3, 0, 1, 0, 0, 0, 2, 3, 1, 3, 0, 0, 1, 2, …
+$ ownHome   &lt;fct&gt; ownNo, ownYes, ownYes, ownNo, ownYes, ownYes, ownNo, ownNo, …
+$ subscribe &lt;fct&gt; subNo, subNo, subNo, subNo, subNo, subNo, subNo, subNo, subN…
+$ Segment   &lt;fct&gt; Suburb mix, Suburb mix, Suburb mix, Suburb mix, Suburb mix, …</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(seg_raw)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>      age           gender        income            kids        ownHome   
+ Min.   :19.26   Female:157   Min.   : -5183   Min.   :0.00   ownNo :159  
+ 1st Qu.:33.01   Male  :143   1st Qu.: 39656   1st Qu.:0.00   ownYes:141  
+ Median :39.49                Median : 52014   Median :1.00               
+ Mean   :41.20                Mean   : 50937   Mean   :1.27               
+ 3rd Qu.:47.90                3rd Qu.: 61403   3rd Qu.:2.00               
+ Max.   :80.49                Max.   :114278   Max.   :7.00               
+  subscribe         Segment   
+ subNo :260   Moving up : 70  
+ subYes: 40   Suburb mix:100  
+              Travelers : 80  
+              Urban hip : 50  
+                              
+                              </code></pre>
+</div>
+</div>
+<p>The file contains a column <code>Segment</code>: the <em>true</em> groups the authors simulated. In a real study you never have this. We keep it aside and only use it at the very end to check how well our clustering did. It must <strong>not</strong> go into the clustering.</p>
+<p>Clustering needs numbers, so we turn the yes/no factors into 0/1 columns.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>seg_true <span class="ot">&lt;-</span> seg_raw<span class="sc">$</span>Segment</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>seg <span class="ot">&lt;-</span> seg_raw <span class="sc">|&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">female    =</span> <span class="fu">as.integer</span>(gender <span class="sc">==</span> <span class="st">"Female"</span>),</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">ownHome   =</span> <span class="fu">as.integer</span>(ownHome <span class="sc">==</span> <span class="st">"ownYes"</span>),</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">subscribe =</span> <span class="fu">as.integer</span>(subscribe <span class="sc">==</span> <span class="st">"subYes"</span>)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(age, income, kids, female, ownHome, subscribe)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(seg)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>       age   income kids female ownHome subscribe
+1 47.31613 49482.81    2      0       0         0
+2 31.38684 35546.29    1      0       1         0
+3 43.20034 44169.19    0      0       1         0
+4 37.31700 81041.99    1      1       0         0
+5 40.95439 79353.01    3      1       1         0
+6 43.03387 58143.36    4      0       1         0</code></pre>
+</div>
+</div>
+<p>Now standardise: every column gets mean 0 and standard deviation 1, so each one has equal say in the distance.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">scale</span>(seg)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">colMeans</span>(X), <span class="dv">2</span>)        <span class="co"># should all be 0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>      age    income      kids    female   ownHome subscribe 
+        0         0         0         0         0         0 </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">apply</span>(X, <span class="dv">2</span>, sd), <span class="dv">2</span>)    <span class="co"># should all be 1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>      age    income      kids    female   ownHome subscribe 
+        1         1         1         1         1         1 </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(X)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> num [1:300, 1:6] 0.4813 -0.7722 0.1574 -0.3055 -0.0193 ...
+ - attr(*, "dimnames")=List of 2
+  ..$ : NULL
+  ..$ : chr [1:6] "age" "income" "kids" "female" ...
+ - attr(*, "scaled:center")= Named num [1:6] 4.12e+01 5.09e+04 1.27 5.23e-01 4.70e-01 ...
+  ..- attr(*, "names")= chr [1:6] "age" "income" "kids" "female" ...
+ - attr(*, "scaled:scale")= Named num [1:6] 12.71 20137.55 1.41 0.5 0.5 ...
+  ..- attr(*, "names")= chr [1:6] "age" "income" "kids" "female" ...</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(X)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>      age              income              kids             female       
+ Min.   :-1.7265   Min.   :-2.78683   Min.   :-0.9017   Min.   :-1.0461  
+ 1st Qu.:-0.6443   1st Qu.:-0.56016   1st Qu.:-0.9017   1st Qu.:-1.0461  
+ Median :-0.1347   Median : 0.05352   Median :-0.1917   Median : 0.9528  
+ Mean   : 0.0000   Mean   : 0.00000   Mean   : 0.0000   Mean   : 0.0000  
+ 3rd Qu.: 0.5269   3rd Qu.: 0.51976   3rd Qu.: 0.5183   3rd Qu.: 0.9528  
+ Max.   : 3.0916   Max.   : 3.14545   Max.   : 4.0683   Max.   : 0.9528  
+    ownHome          subscribe      
+ Min.   :-0.9401   Min.   :-0.3916  
+ 1st Qu.:-0.9401   1st Qu.:-0.3916  
+ Median :-0.9401   Median :-0.3916  
+ Mean   : 0.0000   Mean   : 0.0000  
+ 3rd Qu.: 1.0601   3rd Qu.:-0.3916  
+ Max.   : 1.0601   Max.   : 2.5453  </code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 1.</strong> Look at <code>summary(seg)</code>. Which variable would have dominated the distances if we had <em>not</em> standardised, and why?</p>
+<p><em>Answer:</em> Income because of the value of the mean and the higher variance as well. ## Step 2: Hierarchical clustering (Ward)</p>
+</blockquote>
+<p>Hierarchical clustering starts with every person as their own cluster and merges the two closest clusters, step by step, until one cluster is left. <strong>Ward’s method</strong> merges the pair that increases the within-cluster variance the least, which tends to give compact, similar-sized groups (what marketers usually want).</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>d  <span class="ot">&lt;-</span> <span class="fu">dist</span>(X)                        <span class="co"># Euclidean distance between all 300 people</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>hc <span class="ot">&lt;-</span> <span class="fu">hclust</span>(d, <span class="at">method =</span> <span class="st">"ward.D2"</span>)  <span class="co"># ward.D2 is the correct Ward for Euclidean distances</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_dend</span>(hc, <span class="at">k =</span> <span class="dv">4</span>, <span class="at">show_labels =</span> <span class="cn">FALSE</span>, <span class="at">rect =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>          <span class="at">main =</span> <span class="st">"Ward dendrogram, cut at 4 clusters"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week1-clustering_files/figure-html/unnamed-chunk-5-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>How to read it: the height of each merge is how much “cost” it added. A long vertical gap before a merge means the groups below it are well separated. Cutting the tree where the gaps are long gives a natural number of clusters.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>hc_cuts <span class="ot">&lt;-</span> <span class="fu">map</span>(<span class="dv">2</span><span class="sc">:</span><span class="dv">7</span>, \(k) <span class="fu">cutree</span>(hc, <span class="at">k =</span> k))</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(hc_cuts) <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"k"</span>, <span class="dv">2</span><span class="sc">:</span><span class="dv">7</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="fu">map</span>(hc_cuts, table)   <span class="co"># cluster sizes for k = 2 to 7</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>$k2
+
+  1   2 
+229  71 
+
+$k3
+
+  1   2   3 
+189  71  40 
+
+$k4
+
+  1   2   3   4 
+100  71  89  40 
+
+$k5
+
+ 1  2  3  4  5 
+66 71 89 34 40 
+
+$k6
+
+ 1  2  3  4  5  6 
+66 71 49 40 34 40 
+
+$k7
+
+ 1  2  3  4  5  6  7 
+30 36 71 49 40 34 40 </code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 2.</strong> Where are the longest vertical gaps in the dendrogram? Which k does the tree suggest, and are any clusters tiny (under about 5% of 300 = 15 people)?</p>
+<p><em>Answer:</em> I think that 6 clusters makes the most sense. and this leaves no cluster smaller than 34, more than 10% of the sample.</p>
+</blockquote>
+</section>
+<section id="step-3-k-means-for-k-2-to-7" class="level2">
+<h2 class="anchored" data-anchor-id="step-3-k-means-for-k-2-to-7">Step 3: k-means for k = 2 to 7</h2>
+<p>k-means picks k centres, assigns each person to the nearest centre, moves each centre to the mean of its members, and repeats until nothing changes. The result depends on the random start, so <code>nstart = 25</code> runs it 25 times and keeps the best. <code>set.seed</code> makes it reproducible.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>km_fits <span class="ot">&lt;-</span> <span class="fu">map</span>(<span class="dv">2</span><span class="sc">:</span><span class="dv">7</span>, \(k) <span class="fu">kmeans</span>(X, <span class="at">centers =</span> k, <span class="at">nstart =</span> <span class="dv">25</span>))</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(km_fits) <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"k"</span>, <span class="dv">2</span><span class="sc">:</span><span class="dv">7</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="fu">map</span>(km_fits, \(f) f<span class="sc">$</span>size)   <span class="co"># cluster sizes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>$k2
+[1] 191 109
+
+$k3
+[1] 101  39 160
+
+$k4
+[1] 79 91 38 92
+
+$k5
+[1] 78 70 52 62 38
+
+$k6
+[1] 35 43 61 52 66 43
+
+$k7
+[1] 43 51 42 32 43 37 52</code></pre>
+</div>
+</div>
+<p>Do the two methods agree? A cross-table at k = 4 (change it to try others):</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>k_check <span class="ot">&lt;-</span> <span class="dv">4</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(<span class="at">hierarchical =</span> hc_cuts[[<span class="fu">paste0</span>(<span class="st">"k"</span>, k_check)]],</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>      <span class="at">kmeans       =</span> km_fits[[<span class="fu">paste0</span>(<span class="st">"k"</span>, k_check)]]<span class="sc">$</span>cluster)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>            kmeans
+hierarchical  1  2  3  4
+           1  0 12  0 88
+           2 66  1  0  4
+           3 11 78  0  0
+           4  2  0 38  0</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">table</span>(hc_cuts[[<span class="fu">paste0</span>(<span class="st">"k"</span>, k_check)]], km_fits[[<span class="fu">paste0</span>(<span class="st">"k"</span>, k_check)]]<span class="sc">$</span>cluster)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">apply</span>(tab, <span class="dv">1</span>, max)) <span class="sc">/</span> <span class="fu">sum</span>(tab)   <span class="co"># share of people in their row's main cell</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.9</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>mclust<span class="sc">::</span><span class="fu">adjustedRandIndex</span>(hc_cuts[[<span class="fu">paste0</span>(<span class="st">"k"</span>, k_check)]],</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>                          km_fits[[<span class="fu">paste0</span>(<span class="st">"k"</span>, k_check)]]<span class="sc">$</span>cluster)  <span class="co"># 1 = identical, 0 = chance</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.7406806</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># As a rule of thumb, above about 0.8 is strong agreement and below about 0.5 means the two methods see different structure</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Cluster numbers are arbitrary labels, so look for one big cell per row, not the diagonal.</p>
+<blockquote class="blockquote">
+<p><strong>Your turn 3.</strong> How well do Ward and k-means agree at k = 4? Is the agreement better or worse at k = 3 or 5?</p>
+<p>Yes there is better agreement between the ward and k-means at k = 4 compared to other k values.</p>
+</blockquote>
+</section>
+<section id="step-4-choosing-k" class="level2">
+<h2 class="anchored" data-anchor-id="step-4-choosing-k">Step 4: Choosing k</h2>
+<p>Use three lenses. None is decisive on its own.</p>
+<ul>
+<li><strong>Elbow (WSS):</strong> total within-cluster sum of squares always falls as k grows. Look for the bend after which adding clusters buys little.</li>
+<li><strong>Average silhouette:</strong> for each person, how much closer they are to their own cluster than to the next best one (from -1 to 1). Higher average is better; above about 0.25 is weak but common in survey data, above 0.5 is strong.</li>
+<li><strong>Gap statistic:</strong> compares your WSS with what you would get from random data with no structure. Picks the smallest k that is clearly better than random.</li>
+</ul>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_nbclust</span>(X, kmeans, <span class="at">method =</span> <span class="st">"wss"</span>, <span class="at">k.max =</span> <span class="dv">7</span>, <span class="at">nstart =</span> <span class="dv">25</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week1-clustering_files/figure-html/unnamed-chunk-9-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_nbclust</span>(X, kmeans, <span class="at">method =</span> <span class="st">"silhouette"</span>, <span class="at">k.max =</span> <span class="dv">7</span>, <span class="at">nstart =</span> <span class="dv">25</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week1-clustering_files/figure-html/unnamed-chunk-9-2.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>gap <span class="ot">&lt;-</span> <span class="fu">clusGap</span>(X, <span class="at">FUN =</span> kmeans, <span class="at">nstart =</span> <span class="dv">25</span>, <span class="at">K.max =</span> <span class="dv">7</span>, <span class="at">B =</span> <span class="dv">100</span>)</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_gap_stat</span>(gap)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week1-clustering_files/figure-html/unnamed-chunk-10-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Silhouette plot of one solution, to see which clusters are weak:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>k_try <span class="ot">&lt;-</span> <span class="dv">4</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>sil <span class="ot">&lt;-</span> <span class="fu">silhouette</span>(km_fits[[<span class="fu">paste0</span>(<span class="st">"k"</span>, k_try)]]<span class="sc">$</span>cluster, d)</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_silhouette</span>(sil)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  cluster size ave.sil.width
+1       1   79          0.21
+2       2   91          0.27
+3       3   38          0.25
+4       4   92          0.23</code></pre>
+</div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week1-clustering_files/figure-html/unnamed-chunk-11-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>sil_df <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(sil[, <span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>])   <span class="co"># cluster, neighbor, sil_width</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>sil_df <span class="sc">|&gt;</span> <span class="fu">filter</span>(sil_width <span class="sc">&lt;</span> <span class="dv">0</span>)        <span class="co"># who is misplaced, and their better-fitting cluster</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  cluster neighbor    sil_width
+1       1        4 -0.001857452
+2       1        2 -0.026696591
+3       1        2 -0.046700464
+4       1        2 -0.008918505
+5       1        2 -0.001406872</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>sil_df <span class="sc">|&gt;</span> <span class="fu">group_by</span>(cluster) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">n</span>(), <span class="at">avg_sil =</span> <span class="fu">mean</span>(sil_width))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 3
+  cluster     n avg_sil
+    &lt;dbl&gt; &lt;int&gt;   &lt;dbl&gt;
+1       1    79   0.206
+2       2    91   0.272
+3       3    38   0.253
+4       4    92   0.232</code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 4.</strong> Pick your k. Then write two sentences that justify it <strong>as a client would hear it</strong> (no “silhouette” or “WSS” in the sentences).</p>
+<p>*Chosen k:4</p>
+<p>It is generally difficult to obtain clear clusters from demographic data and it is even more difficult in cases when the data consists mostly of binary variables such as in this case. However, based on several statistical analysis that we performed we would recommend 4 clusters that show relatively better robustness, they won’t split the sample to very small groups and would be easier to identify and target for marketing.</p>
+</blockquote>
+<p>–&gt; We recommend four customer segments. Four gave the most stable and distinct groups, each large enough to be worth targeting, while more segments would blur together and be hard to act on.</p>
+<p>And for the methods appendix, where your caveat fits well:</p>
+<p>Cluster separation was moderate (average silhouette 0.24), which is typical for demographic data with several yes/no variables. Elbow, silhouette, gap statistic and agreement between Ward and k-means were weighed together; k = 4 balanced fit with interpretability.</p>
+</section>
+<section id="step-5-profile-the-segments" class="level2">
+<h2 class="anchored" data-anchor-id="step-5-profile-the-segments">Step 5: Profile the segments</h2>
+<p>A segment is only useful if you can describe it. We compare each segment’s average with the total average, using the <strong>original</strong> (unstandardised) variables so the numbers mean something.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>k_chosen <span class="ot">&lt;-</span> <span class="dv">4</span>   <span class="co"># set this to your choice from Step 4</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>seg_prof <span class="ot">&lt;-</span> seg <span class="sc">|&gt;</span></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">cluster =</span> <span class="fu">factor</span>(km_fits[[<span class="fu">paste0</span>(<span class="st">"k"</span>, k_chosen)]]<span class="sc">$</span>cluster))</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>profile <span class="ot">&lt;-</span> seg_prof <span class="sc">|&gt;</span></span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(cluster) <span class="sc">|&gt;</span></span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">n</span>(), <span class="fu">across</span>(age<span class="sc">:</span>subscribe, mean)) <span class="sc">|&gt;</span></span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">share =</span> n <span class="sc">/</span> <span class="fu">sum</span>(n))</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>total <span class="ot">&lt;-</span> seg <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="fu">across</span>(<span class="fu">everything</span>(), mean))</span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>profile</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 9
+  cluster     n   age income   kids female ownHome subscribe share
+  &lt;fct&gt;   &lt;int&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;   &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt;
+1 1          79  56.9 62776. 0.0886  0.582   0.823    0.0253 0.263
+2 2          91  35.0 49682. 1.77    1       0.319    0      0.303
+3 3          38  37.7 44605. 1.32    0.526   0.421    1      0.127
+4 4          92  35.2 44626. 1.77    0       0.337    0      0.307</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>total</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>       age   income kids    female ownHome subscribe
+1 41.19965 50936.54 1.27 0.5233333    0.47 0.1333333</code></pre>
+</div>
+</div>
+<p>If previous cluster was affected too much by binary variables of gender and homeownership, new clustering with more focus on age and income</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>X2 <span class="ot">&lt;-</span> <span class="fu">scale</span>(seg <span class="sc">|&gt;</span> <span class="fu">select</span>(age, income, kids, ownHome))</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>km2 <span class="ot">&lt;-</span> <span class="fu">kmeans</span>(X2, <span class="at">centers =</span> <span class="dv">4</span>, <span class="at">nstart =</span> <span class="dv">25</span>)</span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a>seg <span class="sc">|&gt;</span></span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">cluster =</span> <span class="fu">factor</span>(km2<span class="sc">$</span>cluster)) <span class="sc">|&gt;</span></span>
+<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(cluster) <span class="sc">|&gt;</span></span>
+<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">n</span>(), <span class="fu">across</span>(age<span class="sc">:</span>subscribe, mean)) <span class="sc">|&gt;</span></span>
+<span id="cb41-9"><a href="#cb41-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">share =</span> n <span class="sc">/</span> <span class="fu">sum</span>(n))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 9
+  cluster     n   age income   kids female ownHome subscribe share
+  &lt;fct&gt;   &lt;int&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;   &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt;
+1 1         103  39.0 56283. 1.60    0.573   0        0.126  0.343
+2 2          57  38.1 53847. 2.65    0.544   1        0.158  0.19 
+3 3          86  56.1 61090. 0.0581  0.535   0.860    0.0930 0.287
+4 4          54  24.9 21496. 1.11    0.389   0.185    0.185  0.18 </code></pre>
+</div>
+</div>
+<p><strong>Index scores</strong> make the table scannable: segment mean ÷ total mean × 100. 100 is average, 150 is 50% above average, 50 is half the average. Agencies use these everywhere.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>index <span class="ot">&lt;-</span> profile <span class="sc">|&gt;</span></span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(cluster, age<span class="sc">:</span>subscribe) <span class="sc">|&gt;</span></span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="sc">-</span>cluster, <span class="at">names_to =</span> <span class="st">"variable"</span>, <span class="at">values_to =</span> <span class="st">"seg_mean"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(</span>
+<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>    total <span class="sc">|&gt;</span> <span class="fu">pivot_longer</span>(<span class="fu">everything</span>(), <span class="at">names_to =</span> <span class="st">"variable"</span>, <span class="at">values_to =</span> <span class="st">"total_mean"</span>),</span>
+<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">by =</span> <span class="st">"variable"</span></span>
+<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">index =</span> seg_mean <span class="sc">/</span> total_mean <span class="sc">*</span> <span class="dv">100</span>)</span>
+<span id="cb43-9"><a href="#cb43-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-10"><a href="#cb43-10" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(index, <span class="fu">aes</span>(<span class="at">x =</span> variable, <span class="at">y =</span> cluster, <span class="at">fill =</span> index)) <span class="sc">+</span></span>
+<span id="cb43-11"><a href="#cb43-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_tile</span>(<span class="at">colour =</span> <span class="st">"white"</span>) <span class="sc">+</span></span>
+<span id="cb43-12"><a href="#cb43-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(<span class="fu">aes</span>(<span class="at">label =</span> <span class="fu">round</span>(index))) <span class="sc">+</span></span>
+<span id="cb43-13"><a href="#cb43-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_gradient2</span>(<span class="at">low =</span> <span class="st">"#b2182b"</span>, <span class="at">mid =</span> <span class="st">"white"</span>, <span class="at">high =</span> <span class="st">"#2166ac"</span>, <span class="at">midpoint =</span> <span class="dv">100</span>) <span class="sc">+</span></span>
+<span id="cb43-14"><a href="#cb43-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Segment profiles (index, 100 = average)"</span>, <span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Segment"</span>) <span class="sc">+</span></span>
+<span id="cb43-15"><a href="#cb43-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week1-clustering_files/figure-html/unnamed-chunk-15-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>index_table <span class="ot">&lt;-</span> <span class="cf">function</span>(data, clusters, version) {</span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>  data <span class="ot">&lt;-</span> data <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">cluster =</span> <span class="fu">factor</span>(clusters))</span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  total <span class="ot">&lt;-</span> data <span class="sc">|&gt;</span> <span class="fu">select</span>(<span class="sc">-</span>cluster) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="fu">across</span>(<span class="fu">everything</span>(), mean)) <span class="sc">|&gt;</span></span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">pivot_longer</span>(<span class="fu">everything</span>(), <span class="at">names_to =</span> <span class="st">"variable"</span>, <span class="at">values_to =</span> <span class="st">"total_mean"</span>)</span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>  sizes <span class="ot">&lt;-</span> data <span class="sc">|&gt;</span> <span class="fu">count</span>(cluster) <span class="sc">|&gt;</span></span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">label =</span> <span class="fu">paste0</span>(cluster, <span class="st">" ("</span>, <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> n <span class="sc">/</span> <span class="fu">sum</span>(n)), <span class="st">"%)"</span>))</span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>  data <span class="sc">|&gt;</span></span>
+<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>(cluster) <span class="sc">|&gt;</span></span>
+<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarise</span>(<span class="fu">across</span>(<span class="fu">everything</span>(), mean)) <span class="sc">|&gt;</span></span>
+<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">pivot_longer</span>(<span class="sc">-</span>cluster, <span class="at">names_to =</span> <span class="st">"variable"</span>, <span class="at">values_to =</span> <span class="st">"seg_mean"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">left_join</span>(total, <span class="at">by =</span> <span class="st">"variable"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">left_join</span>(sizes, <span class="at">by =</span> <span class="st">"cluster"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">index =</span> seg_mean <span class="sc">/</span> total_mean <span class="sc">*</span> <span class="dv">100</span>, <span class="at">version =</span> version)</span>
+<span id="cb44-14"><a href="#cb44-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb44-15"><a href="#cb44-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-16"><a href="#cb44-16" aria-hidden="true" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb44-17"><a href="#cb44-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">index_table</span>(seg, km_fits<span class="sc">$</span>k4<span class="sc">$</span>cluster, <span class="st">"A: all 6 variables"</span>),</span>
+<span id="cb44-18"><a href="#cb44-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">index_table</span>(seg, km2<span class="sc">$</span>cluster,        <span class="st">"B: life stage only (age, income, kids, ownHome)"</span>),</span>
+<span id="cb44-19"><a href="#cb44-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">index_table</span>(seg, seg_true,           <span class="st">"C: true segments (answer key)"</span>)</span>
+<span id="cb44-20"><a href="#cb44-20" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb44-21"><a href="#cb44-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">variable =</span> <span class="fu">factor</span>(variable,</span>
+<span id="cb44-22"><a href="#cb44-22" aria-hidden="true" tabindex="-1"></a>         <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"age"</span>, <span class="st">"income"</span>, <span class="st">"kids"</span>, <span class="st">"ownHome"</span>, <span class="st">"female"</span>, <span class="st">"subscribe"</span>)))</span>
+<span id="cb44-23"><a href="#cb44-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-24"><a href="#cb44-24" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(comparison, <span class="fu">aes</span>(variable, label, <span class="at">fill =</span> <span class="fu">pmin</span>(index, <span class="dv">200</span>))) <span class="sc">+</span></span>
+<span id="cb44-25"><a href="#cb44-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_tile</span>(<span class="at">colour =</span> <span class="st">"white"</span>) <span class="sc">+</span></span>
+<span id="cb44-26"><a href="#cb44-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(<span class="fu">aes</span>(<span class="at">label =</span> <span class="fu">round</span>(index)), <span class="at">size =</span> <span class="fl">3.5</span>) <span class="sc">+</span></span>
+<span id="cb44-27"><a href="#cb44-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_gradient2</span>(<span class="at">low =</span> <span class="st">"#b2182b"</span>, <span class="at">mid =</span> <span class="st">"white"</span>, <span class="at">high =</span> <span class="st">"#2166ac"</span>,</span>
+<span id="cb44-28"><a href="#cb44-28" aria-hidden="true" tabindex="-1"></a>                       <span class="at">midpoint =</span> <span class="dv">100</span>, <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">200</span>), <span class="at">name =</span> <span class="st">"index</span><span class="sc">\n</span><span class="st">(capped 200)"</span>) <span class="sc">+</span></span>
+<span id="cb44-29"><a href="#cb44-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> version, <span class="at">ncol =</span> <span class="dv">1</span>, <span class="at">scales =</span> <span class="st">"free_y"</span>) <span class="sc">+</span></span>
+<span id="cb44-30"><a href="#cb44-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Segment (share of sample)"</span>) <span class="sc">+</span></span>
+<span id="cb44-31"><a href="#cb44-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week1-clustering_files/figure-html/unnamed-chunk-16-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">A =</span> mclust<span class="sc">::</span><span class="fu">adjustedRandIndex</span>(km_fits<span class="sc">$</span>k4<span class="sc">$</span>cluster, seg_true),</span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">B =</span> mclust<span class="sc">::</span><span class="fu">adjustedRandIndex</span>(km2<span class="sc">$</span>cluster, seg_true))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>        A         B 
+0.2522287 0.4219064 </code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 5.</strong> Give each segment a short working name based on the heat map (for example “Young renters, no kids”).</p>
+<p>From A it is not really good clusters From B it can be named as Young renting families , Young homeowner families, Empty-nest high earners and very young new begginers.</p>
+</blockquote>
+</section>
+<section id="step-6-reality-check-against-the-true-segments" class="level2">
+<h2 class="anchored" data-anchor-id="step-6-reality-check-against-the-true-segments">Step 6: Reality check against the true segments</h2>
+<p>Only possible because the data are simulated. How close did we get?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(<span class="at">our_cluster =</span> seg_prof<span class="sc">$</span>cluster, <span class="at">true_segment =</span> seg_true)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>           true_segment
+our_cluster Moving up Suburb mix Travelers Urban hip
+          1         1         11        67         0
+          2        37         37         1        16
+          3        14          6         8        10
+          4        18         46         4        24</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>mclust<span class="sc">::</span><span class="fu">adjustedRandIndex</span>(seg_prof<span class="sc">$</span>cluster, seg_true)  <span class="co"># 1 = perfect, 0 = chance</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.2522287</code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 6.</strong> Which true segment did k-means recover well, and which did it mix up? Looking at the profiles, why might that be?</p>
+<p>The Travelers, AKA Empty-nest high earners</p>
+</blockquote>
+</section>
+<section id="stretch-optional-a-better-distance-for-mixed-data" class="level2">
+<h2 class="anchored" data-anchor-id="stretch-optional-a-better-distance-for-mixed-data">Stretch (optional): a better distance for mixed data</h2>
+<p>Half our variables are 0/1. Standardising binary variables and using Euclidean distance works, but is a bit crude. <strong>Gower distance</strong> handles mixed numeric and categorical data properly, and <strong>PAM</strong> (k-medoids) is k-means that works with any distance and is less sensitive to outliers.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb51"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a>d_gower <span class="ot">&lt;-</span> <span class="fu">daisy</span>(seg_raw <span class="sc">|&gt;</span> <span class="fu">select</span>(<span class="sc">-</span>Segment), <span class="at">metric =</span> <span class="st">"gower"</span>)</span>
+<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a>pam4 <span class="ot">&lt;-</span> <span class="fu">pam</span>(d_gower, <span class="at">k =</span> <span class="dv">4</span>, <span class="at">diss =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(<span class="at">pam =</span> pam4<span class="sc">$</span>clustering, <span class="at">true_segment =</span> seg_true)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   true_segment
+pam Moving up Suburb mix Travelers Urban hip
+  1        13         29        10        26
+  2         8         23        30         4
+  3        34         23        10        14
+  4        15         25        30         6</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>mclust<span class="sc">::</span><span class="fu">adjustedRandIndex</span>(pam4<span class="sc">$</span>clustering, seg_true)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.05317903</code></pre>
+</div>
+</div>
+<p>Change <code>eval: false</code> to <code>eval: true</code> to run it. Does it beat k-means?</p>
+</section>
+<section id="client-summary-3-to-5-bullets" class="level2">
+<h2 class="anchored" data-anchor-id="client-summary-3-to-5-bullets">Client summary (3 to 5 bullets)</h2>
+<p>Write this last, for a marketing manager who has 30 seconds.</p>
+<p>V1:</p>
+<ul>
+<li>Recommendation is four clusters to have the most approachable marketing strategy based on distinguishable groups.</li>
+<li>Further analysis could improve the clusters and provide even clearer and treatable groups.</li>
+<li>Based on the current clusters, the largest group with a low subscription are Empty-nest high earners that could be the target for improvement</li>
+</ul>
+<p>After revision;</p>
+<ul>
+<li>Four customer groups: young renting families (34%), empty-nest high earners (29%), homeowning families (19%) and young urban renters (18%).</li>
+<li>Subscription is driven by life stage, not income: young urban renters subscribe at about twice the rate of empty-nest high earners (18% vs.&nbsp;9%).</li>
+<li>Grow: target lookalikes of young urban renters, our most responsive group, with low-cost digital channels.</li>
+<li>Test: empty-nest high earners are a large, affluent group with low uptake. A small offer test would show whether the barrier is the product or the message.</li>
+</ul>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

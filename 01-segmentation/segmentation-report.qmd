@@ -1,0 +1,266 @@
+---
+title: "Who streams, and why"
+subtitle: "Segmentation of the German streaming market — mock client study"
+author: "Saeed Rezvani"
+date: today
+format:
+  pptx: default        # for agencies and clients (PowerPoint)
+  revealjs:            # for the online portfolio (HTML slides)
+    slide-number: true
+execute:
+  echo: false
+  warning: false
+  message: false
+fig-width: 10
+fig-height: 5.2
+---
+
+```{r}
+#| include: false
+library(tidyverse)
+
+res    <- readRDS("../data/week3_results.rds")
+survey <- res$survey
+items  <- res$items
+item_cols <- items$item
+
+seg_levels <- levels(survey$segment_name)
+
+# One fixed colour per segment, used on every slide (colour follows the segment, never its rank)
+seg_cols <- setNames(c("#257de0", "#f47230", "#00b894", "#f2a600"), seg_levels)
+
+theme_report <- theme_minimal(base_size = 15) +
+  theme(panel.grid.minor = element_blank(),
+        panel.grid.major.y = element_blank(),
+        plot.title.position = "plot",
+        legend.position = "none")
+
+pct <- function(x) paste0(round(100 * x), "%")
+
+sizes <- survey |> count(segment_name) |> mutate(share = n / sum(n))
+share_of <- function(seg) pct(sizes$share[sizes$segment_name == seg])
+
+total_means <- colMeans(survey[, item_cols])
+profile_long <- survey |>
+  group_by(segment_name) |>
+  summarise(across(all_of(item_cols), mean)) |>
+  pivot_longer(-segment_name, names_to = "item", values_to = "seg_mean") |>
+  mutate(diff = seg_mean - total_means[item]) |>
+  left_join(items, by = "item")
+
+demo <- survey |>
+  group_by(segment_name) |>
+  summarise(age = round(mean(age)), female = pct(mean(female)),
+            kids = pct(mean(kids_at_home)), income = round(mean(income_k)))
+demo_of <- function(seg, col) demo[[col]][demo$segment_name == seg]
+
+persona_chart <- function(seg, n_top = 4) {
+  profile_long |>
+    filter(segment_name == seg) |>
+    slice_max(order_by = abs(diff), n = n_top) |>
+    mutate(label = fct_reorder(label, diff)) |>
+    ggplot(aes(diff, label)) +
+    geom_col(fill = seg_cols[[seg]], width = 0.6) +
+    geom_text(aes(label = sprintf("%+.1f", diff), hjust = ifelse(diff > 0, -0.25, 1.25)), size = 5) +
+    geom_vline(xintercept = 0, colour = "grey40") +
+    scale_x_continuous(limits = c(-2.3, 2.3)) +
+    labs(x = "Agreement vs. average (scale points, 1–5 scale)", y = NULL) +
+    theme_report
+}
+```
+
+
+## Executive summary
+
+- **Four distinct customer groups** drive the market: Price-driven switchers (`r share_of(seg_levels[1])`), Family organisers (`r share_of(seg_levels[2])`), TV traditionalists (`r share_of(seg_levels[3])`) and Content enthusiasts (`r share_of(seg_levels[4])`).
+- **Attitudes, not demographics, separate them:** age and income identify the right group for only `r pct(res$acc_demo)` of people.
+- **Two growth levers (DRAFT):** a premium offer for Content enthusiasts, and a cheaper ad-supported tier to keep Price-driven switchers.
+- **One risk (DRAFT):** TV traditionalists are the least satisfied group and stream mainly because others at home do.
+- **An `r length(res$tool_items)`-question typing tool** assigns new customers to a group with `r pct(res$acc_tool)` accuracy.
+
+::: {.notes}
+Lead with this slide. If the client reads nothing else, these five lines are the study.
+:::
+
+## Four groups of similar size — no single group dominates
+
+```{r}
+sizes |>
+  mutate(segment_name = fct_reorder(segment_name, share)) |>
+  ggplot(aes(share, segment_name, fill = segment_name)) +
+  geom_col(width = 0.6) +
+  geom_text(aes(label = paste0(pct(share), "  (n = ", n, ")")), hjust = -0.1, size = 5) +
+  scale_fill_manual(values = seg_cols) +
+  scale_x_continuous(labels = scales::percent, limits = c(0, max(sizes$share) * 1.35)) +
+  labs(x = "Share of streaming users surveyed", y = NULL) +
+  theme_report
+```
+
+## What sets each group apart
+
+```{r}
+#| fig-height: 6
+profile_long |>
+  mutate(label = factor(label, levels = rev(items$label))) |>
+  ggplot(aes(segment_name, label, fill = diff)) +
+  geom_tile(colour = "white", linewidth = 1) +
+  geom_text(aes(label = sprintf("%+.1f", diff)), size = 3.6) +
+  scale_fill_gradient2(low = "#ec4647", mid = "#efefef", high = "#1b64be",
+                       midpoint = 0, limits = c(-2, 2)) +
+  scale_x_discrete(position = "top") +
+  labs(x = NULL, y = NULL, fill = "vs. average") +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid = element_blank(), legend.position = "right")
+```
+
+::: {.notes}
+Blue = agrees more than average, red = less. Point out one signature row per group.
+Climate impact (bottom) is shared by everyone: a common concern, not a segment driver.
+:::
+
+## Price-driven switchers (`r share_of(seg_levels[1])`): **Cost** is a priority!
+
+:::: {.columns}
+::: {.column width="55%"}
+```{r}
+#| fig-width: 6.5
+#| fig-height: 4.5
+persona_chart(seg_levels[1])
+```
+:::
+::: {.column width="45%"}
+- Would switch to save a few euros, prefer bundles, and **don't mind ads**.
+- Average age `r demo_of(seg_levels[1], "age")`, income about €`r demo_of(seg_levels[1], "income")`k, `r demo_of(seg_levels[1], "kids")` with kids at home.
+- **Opportunity:** an ad-supported, lower-price tier.
+:::
+::::
+
+## Family organisers (`r share_of(seg_levels[2])`): It's all about the **family**!
+
+:::: {.columns}
+::: {.column width="55%"}
+```{r}
+#| fig-width: 6.5
+#| fig-height: 4.5
+persona_chart(seg_levels[2])
+```
+:::
+::: {.column width="45%"}
+- Kids' content, parental controls and shared accounts come first.
+- Average age `r demo_of(seg_levels[2], "age")`, income about €`r demo_of(seg_levels[2], "income")`k, `r demo_of(seg_levels[2], "kids")` with kids at home.
+- **Opportunity:** family plans with multiple device and a strong kids' catalogue.
+:::
+::::
+
+## TV traditionalists (`r share_of(seg_levels[3])`): **Just switch it on!**
+
+:::: {.columns}
+::: {.column width="55%"}
+```{r}
+#| fig-width: 6.5
+#| fig-height: 4.5
+persona_chart(seg_levels[3])
+```
+:::
+::: {.column width="45%"}
+- Prefer traditional TV, find apps confusing, don't find Ad-free worth paying for and least satisfied of all groups.
+- Average age `r demo_of(seg_levels[3], "age")`, income about €`r demo_of(seg_levels[3], "income")`k, `r demo_of(seg_levels[3], "kids")` with kids at home.
+- **Risk:** churn.
+- **Opportunity:** a "TV mode" plan: scheduled channels (news, sport, cooking, films) in one simple, ad-funded lineup with no browsing (concept-test required).
+:::
+::::
+
+## Content enthusiasts (`r share_of(seg_levels[4])`): the premium audience
+
+:::: {.columns}
+::: {.column width="55%"}
+```{r}
+#| fig-width: 6.5
+#| fig-height: 4.5
+persona_chart(seg_levels[4])
+```
+:::
+::: {.column width="45%"}
+- They watch new releases at once, pay for exclusives, HD and no ads, and talk about shows with friends and on social media.
+- Average age `r demo_of(seg_levels[4], "age")`, income about €`r demo_of(seg_levels[4], "income")`k, `r demo_of(seg_levels[4], "kids")` with kids at home.
+- **Opportunity 1:** premium tier and early-access releases.
+- **Opportunity 2:** bring the conversation into the app for premium tier users: reviews, ratings and short video reactions. That deepens their loyalty and turns them into recommenders for other users  (concept-test required).
+:::
+::::
+
+## Demographics describe the groups, but cannot find them
+
+```{r}
+demo |>
+  rename(Group = segment_name, `Avg. age` = age, Female = female,
+         `Kids at home` = kids, `Income (€k)` = income) |>
+  knitr::kable()
+```
+
+- Using age, income, gender and kids alone, only **`r pct(res$acc_demo)`** of people land in the right group: one in three would get the wrong message.
+- But demographics we can reach the segments where they are:
+  - TV traditionalists (average age 57): reach them where they already are, with TV spots and TV-guide/print ads. That fits the "TV mode" message too.
+  - Content enthusiasts (about 30, good income): social media and video platforms, and their own social-media item (+0.9) supports this.
+  - Family organisers (85% with kids at home): parenting and family channels, kids' programming slots, with timing around school holidays.
+  - Price-driven switchers (about 35, lowest income): price-comparison and deal sites, and bundles with partners such as mobile operators.
+- The typing tool to **assign** them properly in platform.
+
+## `r length(res$tool_items)` questions identify a customer's group with `r pct(res$acc_tool)` accuracy
+
+```{r}
+items |>
+  filter(item %in% res$tool_items) |>
+  mutate(order = match(item, res$tool_items)) |>
+  arrange(order) |>
+  transmute(`#` = order, `Typing tool question (1–5 agreement)` = label) |>
+  knitr::kable()
+```
+
+- Tested on `r res$n_test` respondents not used to build it.
+- **Short version** (`r length(res$short_items)` questions, `r pct(res$acc_short)`) for places where every second counts, e.g. website pop-ups.
+
+## Recommendation 
+
+1. **Grow value with Content enthusiasts:** a premium tier with early access, plus in-app reviews that turn their enthusiasm into recommendations for other users.
+2. **Defend volume with Price-driven switchers:** an ad-supported tier priced below competitors.
+3. **Win back TV traditionalists with a "TV mode" plan:** scheduled, ad-funded channels in one simple lineup. Concept-test first, then track churn in this group.
+4. **Embed the typing tool** in the next customer survey to track group sizes over time.
+
+::: {.notes}
+State the priority order and why: size × value × reachability. Be ready to say why Family organisers are not a priority (or argue that they are).
+:::
+
+# Appendix: method
+
+## How the segments were built
+
+- **Sample:** `r nrow(survey)` streaming users, online survey (simulated data for this mock study).
+- **Basis:** `r length(item_cols)` attitude statements on a 1–5 scale; demographics used only to describe groups.
+- **Method:** k-means on standardised items. Four groups chosen: mixture-model BIC improves sharply up to four and then levels off; average silhouette is stable to four and drops after.
+- **Typing tool:** multinomial logit; items ranked by random-forest importance; `r res$n_train` / `r res$n_test` training / hold-out split.
+- **Limitations:** online respondents may not represent all users; results should be weighted to population benchmarks and validated in the next wave. Some opportunity recommendations need further concept validation. 
+
+## Typing tool accuracy by number of questions
+
+```{r}
+ggplot(res$acc_by_k, aes(n_items, accuracy)) +
+  geom_line(linewidth = 1, colour = "#257de0") +
+  geom_point(size = 3, colour = "#257de0") +
+  geom_hline(yintercept = res$acc_full18, linetype = "dashed", colour = "grey40") +
+  annotate("text", x = 2, y = res$acc_full18, label = "all 18 items",
+           vjust = -0.6, hjust = 0, colour = "grey30") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Number of questions", y = "Hold-out accuracy") +
+  theme_report +
+  theme(panel.grid.major.y = element_line(colour = "grey90"))
+```
+
+## Where the typing tool makes mistakes
+
+```{r}
+as.data.frame.matrix(res$conf_tool) |>
+  rownames_to_column("Predicted \\ Actual") |>
+  knitr::kable()
+```
+
+- Columns are the real group, rows the tool's prediction. Most errors: Price-driven switchers classified as TV traditionalists, both groups being unwilling to pay for extras.

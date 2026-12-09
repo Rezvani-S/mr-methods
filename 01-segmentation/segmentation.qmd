@@ -4,9 +4,7 @@ format: html
 editor: visual
 ---
 
-## Segmentation
-
-Importing the dataset
+Getting the data set
 
 ```{r}
 seg <- read.csv("http://r-marketing.r-forge.r-project.org/data/rintro-chapter5.csv")

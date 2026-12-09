@@ -1,0 +1,362 @@
+---
+title: "Week 1: Distance-based clustering"
+subtitle: "Module 1, Segmentation"
+author: "Saeed Rezvani"
+format:
+  html:
+    toc: true
+    code-fold: false
+execute:
+  warning: false
+  message: false
+---
+
+## Why this week matters
+
+A segmentation splits customers into groups that are similar inside and different between.
+Distance-based clustering (hierarchical and k-means) is the classic agency workhorse: fast,
+easy to explain, and the baseline every other method gets compared with.
+
+Three ideas to hold on to:
+
+1. **Distance drives everything.** Clustering groups people who are close. If one variable
+   has a big range (income in euros) and another a small one (number of kids), the big one
+   dominates the distance. That is why we standardise first.
+2. **The algorithm always finds clusters**, even in random noise. Your job is to decide
+   whether they are real and useful, not just whether R produced them.
+3. **"Best k" is a judgement call**, backed by several statistics plus whether a client can
+   name, size and target the groups.
+
+
+## Step 0: Packages
+
+```{r}
+library(tidyverse)
+library(cluster)     # daisy, pam, silhouette, clusGap
+library(factoextra)  # nice plots for clustering
+```
+
+## Step 1: Get and prepare the data
+
+The data are simulated consumers from Chapman and Feit, chapter 5. We save a copy in `data/`
+the first time, so the notebook keeps working offline and is reproducible.
+
+```{r}
+data_path <- "C:/Users/saeed/OneDrive/Desktop/Apply/Job/R learning Plan/rintro-chapter5.csv"
+
+if (!file.exists(data_path)) {
+  download.file(
+    "http://r-marketing.r-forge.r-project.org/data/rintro-chapter5.csv",
+    destfile = data_path
+  )
+}
+
+seg_raw <- read.csv(data_path, stringsAsFactors = TRUE)
+
+glimpse(seg_raw)
+summary(seg_raw)
+```
+
+The file contains a column `Segment`: the *true* groups the authors simulated. In a real
+study you never have this. We keep it aside and only use it at the very end to check
+how well our clustering did. It must **not** go into the clustering.
+
+Clustering needs numbers, so we turn the yes/no factors into 0/1 columns.
+
+```{r}
+seg_true <- seg_raw$Segment
+
+seg <- seg_raw |>
+  mutate(
+    female    = as.integer(gender == "Female"),
+    ownHome   = as.integer(ownHome == "ownYes"),
+    subscribe = as.integer(subscribe == "subYes")
+  ) |>
+  select(age, income, kids, female, ownHome, subscribe)
+
+head(seg)
+```
+
+Now standardise: every column gets mean 0 and standard deviation 1, so each one has
+equal say in the distance.
+
+```{r}
+X <- scale(seg)
+
+round(colMeans(X), 2)        # should all be 0
+round(apply(X, 2, sd), 2)    # should all be 1
+
+glimpse(X)
+summary(X)
+```
+
+> **Your turn 1.** Look at `summary(seg)`. Which variable would have dominated the
+> distances if we had *not* standardised, and why?
+>
+> *Answer:* Income because of the value of the mean and the higher variance as well.
+## Step 2: Hierarchical clustering (Ward)
+
+Hierarchical clustering starts with every person as their own cluster and merges the two
+closest clusters, step by step, until one cluster is left. **Ward's method** merges the pair
+that increases the within-cluster variance the least, which tends to give compact,
+similar-sized groups (what marketers usually want).
+
+```{r}
+d  <- dist(X)                        # Euclidean distance between all 300 people
+hc <- hclust(d, method = "ward.D2")  # ward.D2 is the correct Ward for Euclidean distances
+
+fviz_dend(hc, k = 4, show_labels = FALSE, rect = TRUE,
+          main = "Ward dendrogram, cut at 4 clusters")
+```
+
+How to read it: the height of each merge is how much "cost" it added. A long vertical gap
+before a merge means the groups below it are well separated. Cutting the tree where the
+gaps are long gives a natural number of clusters.
+
+```{r}
+hc_cuts <- map(2:7, \(k) cutree(hc, k = k))
+names(hc_cuts) <- paste0("k", 2:7)
+
+map(hc_cuts, table)   # cluster sizes for k = 2 to 7
+```
+
+> **Your turn 2.** Where are the longest vertical gaps in the dendrogram? Which k
+> does the tree suggest, and are any clusters tiny (under about 5% of 300 = 15 people)?
+>
+> *Answer:* I think that 6 clusters makes the most sense. and this leaves no cluster smaller than 34, more than 10% of the sample.
+
+## Step 3: k-means for k = 2 to 7
+
+k-means picks k centres, assigns each person to the nearest centre, moves each centre to
+the mean of its members, and repeats until nothing changes. The result depends on the random
+start, so `nstart = 25` runs it 25 times and keeps the best. `set.seed` makes it
+reproducible.
+
+```{r}
+set.seed(2026)
+km_fits <- map(2:7, \(k) kmeans(X, centers = k, nstart = 25))
+names(km_fits) <- paste0("k", 2:7)
+
+map(km_fits, \(f) f$size)   # cluster sizes
+```
+
+Do the two methods agree? A cross-table at k = 4 (change it to try others):
+
+```{r}
+k_check <- 4
+table(hierarchical = hc_cuts[[paste0("k", k_check)]],
+      kmeans       = km_fits[[paste0("k", k_check)]]$cluster)
+
+tab <- table(hc_cuts[[paste0("k", k_check)]], km_fits[[paste0("k", k_check)]]$cluster)
+sum(apply(tab, 1, max)) / sum(tab)   # share of people in their row's main cell
+mclust::adjustedRandIndex(hc_cuts[[paste0("k", k_check)]],
+                          km_fits[[paste0("k", k_check)]]$cluster)  # 1 = identical, 0 = chance
+# As a rule of thumb, above about 0.8 is strong agreement and below about 0.5 means the two methods see different structure
+```
+
+Cluster numbers are arbitrary labels, so look for one big cell per row, not the diagonal.
+
+> **Your turn 3.** How well do Ward and k-means agree at k = 4? Is the agreement
+> better or worse at k = 3 or 5?
+>
+> Yes there is better agreement between the ward and k-means at k = 4 compared to other k values.
+
+## Step 4: Choosing k
+
+Use three lenses. None is decisive on its own.
+
+- **Elbow (WSS):** total within-cluster sum of squares always falls as k grows. Look for
+  the bend after which adding clusters buys little.
+- **Average silhouette:** for each person, how much closer they are to their own cluster
+  than to the next best one (from -1 to 1). Higher average is better; above about 0.25 is
+  weak but common in survey data, above 0.5 is strong.
+- **Gap statistic:** compares your WSS with what you would get from random data with no
+  structure. Picks the smallest k that is clearly better than random.
+
+```{r}
+fviz_nbclust(X, kmeans, method = "wss", k.max = 7, nstart = 25)
+fviz_nbclust(X, kmeans, method = "silhouette", k.max = 7, nstart = 25)
+```
+
+```{r}
+set.seed(2026)
+gap <- clusGap(X, FUN = kmeans, nstart = 25, K.max = 7, B = 100)
+fviz_gap_stat(gap)
+```
+
+Silhouette plot of one solution, to see which clusters are weak:
+
+```{r}
+k_try <- 4
+sil <- silhouette(km_fits[[paste0("k", k_try)]]$cluster, d)
+fviz_silhouette(sil)
+```
+```{r}
+sil_df <- as.data.frame(sil[, 1:3])   # cluster, neighbor, sil_width
+sil_df |> filter(sil_width < 0)        # who is misplaced, and their better-fitting cluster
+sil_df |> group_by(cluster) |> summarise(n = n(), avg_sil = mean(sil_width))
+```
+
+
+> **Your turn 4.** Pick your k. Then write two sentences that justify it **as a client
+> would hear it** (no "silhouette" or "WSS" in the sentences).
+>
+> *Chosen k:4
+>
+> It is generally difficult to obtain clear clusters from demographic data and it is even more difficult in cases when the data consists mostly of binary variables such as in this case. However, based on several statistical analysis that we performed we would recommend 4 clusters that show relatively better robustness, they won't split the sample to very small groups and would be easier to identify and target for marketing.
+
+--> We recommend four customer segments. Four gave the most stable and distinct groups, each large enough to be worth targeting, while more segments would blur together and be hard to act on.
+
+And for the methods appendix, where your caveat fits well:
+
+Cluster separation was moderate (average silhouette 0.24), which is typical for demographic data with several yes/no variables. Elbow, silhouette, gap statistic and agreement between Ward and k-means were weighed together; k = 4 balanced fit with interpretability.
+
+
+
+## Step 5: Profile the segments
+
+A segment is only useful if you can describe it. We compare each segment's average with the
+total average, using the **original** (unstandardised) variables so the numbers mean
+something.
+
+```{r}
+k_chosen <- 4   # set this to your choice from Step 4
+
+seg_prof <- seg |>
+  mutate(cluster = factor(km_fits[[paste0("k", k_chosen)]]$cluster))
+
+profile <- seg_prof |>
+  group_by(cluster) |>
+  summarise(n = n(), across(age:subscribe, mean)) |>
+  mutate(share = n / sum(n))
+
+total <- seg |> summarise(across(everything(), mean))
+
+profile
+total
+```
+If previous cluster was affected too much by binary variables of gender and homeownership, new clustering with more focus on age and income 
+```{r}
+X2 <- scale(seg |> select(age, income, kids, ownHome))
+set.seed(2026)
+km2 <- kmeans(X2, centers = 4, nstart = 25)
+
+seg |>
+  mutate(cluster = factor(km2$cluster)) |>
+  group_by(cluster) |>
+  summarise(n = n(), across(age:subscribe, mean)) |>
+  mutate(share = n / sum(n))
+```
+
+**Index scores** make the table scannable: segment mean ÷ total mean × 100. 100 is average,
+150 is 50% above average, 50 is half the average. Agencies use these everywhere.
+
+```{r}
+index <- profile |>
+  select(cluster, age:subscribe) |>
+  pivot_longer(-cluster, names_to = "variable", values_to = "seg_mean") |>
+  left_join(
+    total |> pivot_longer(everything(), names_to = "variable", values_to = "total_mean"),
+    by = "variable"
+  ) |>
+  mutate(index = seg_mean / total_mean * 100)
+
+ggplot(index, aes(x = variable, y = cluster, fill = index)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = round(index))) +
+  scale_fill_gradient2(low = "#b2182b", mid = "white", high = "#2166ac", midpoint = 100) +
+  labs(title = "Segment profiles (index, 100 = average)", x = NULL, y = "Segment") +
+  theme_minimal()
+```
+```{r}
+index_table <- function(data, clusters, version) {
+  data <- data |> mutate(cluster = factor(clusters))
+  total <- data |> select(-cluster) |> summarise(across(everything(), mean)) |>
+    pivot_longer(everything(), names_to = "variable", values_to = "total_mean")
+  sizes <- data |> count(cluster) |>
+    mutate(label = paste0(cluster, " (", round(100 * n / sum(n)), "%)"))
+  data |>
+    group_by(cluster) |>
+    summarise(across(everything(), mean)) |>
+    pivot_longer(-cluster, names_to = "variable", values_to = "seg_mean") |>
+    left_join(total, by = "variable") |>
+    left_join(sizes, by = "cluster") |>
+    mutate(index = seg_mean / total_mean * 100, version = version)
+}
+
+comparison <- bind_rows(
+  index_table(seg, km_fits$k4$cluster, "A: all 6 variables"),
+  index_table(seg, km2$cluster,        "B: life stage only (age, income, kids, ownHome)"),
+  index_table(seg, seg_true,           "C: true segments (answer key)")
+) |>
+  mutate(variable = factor(variable,
+         levels = c("age", "income", "kids", "ownHome", "female", "subscribe")))
+
+ggplot(comparison, aes(variable, label, fill = pmin(index, 200))) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = round(index)), size = 3.5) +
+  scale_fill_gradient2(low = "#b2182b", mid = "white", high = "#2166ac",
+                       midpoint = 100, limits = c(0, 200), name = "index\n(capped 200)") +
+  facet_wrap(~ version, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "Segment (share of sample)") +
+  theme_minimal()
+
+c(A = mclust::adjustedRandIndex(km_fits$k4$cluster, seg_true),
+  B = mclust::adjustedRandIndex(km2$cluster, seg_true))
+```
+
+
+> **Your turn 5.** Give each segment a short working name based on the heat map
+> (for example "Young renters, no kids").
+>
+> From A it is not really good clusters
+> From B it can be named as Young renting families , Young homeowner families, Empty-nest high earners and very young new begginers. 
+
+## Step 6: Reality check against the true segments
+
+Only possible because the data are simulated. How close did we get?
+
+```{r}
+table(our_cluster = seg_prof$cluster, true_segment = seg_true)
+
+mclust::adjustedRandIndex(seg_prof$cluster, seg_true)  # 1 = perfect, 0 = chance
+```
+
+> **Your turn 6.** Which true segment did k-means recover well, and which did it mix up?
+> Looking at the profiles, why might that be?
+>
+> The Travelers, AKA Empty-nest high earners
+
+## Stretch (optional): a better distance for mixed data
+
+Half our variables are 0/1. Standardising binary variables and using Euclidean distance
+works, but is a bit crude. **Gower distance** handles mixed numeric and categorical data
+properly, and **PAM** (k-medoids) is k-means that works with any distance and is less
+sensitive to outliers.
+
+```{r}
+#| eval: true
+d_gower <- daisy(seg_raw |> select(-Segment), metric = "gower")
+pam4 <- pam(d_gower, k = 4, diss = TRUE)
+table(pam = pam4$clustering, true_segment = seg_true)
+mclust::adjustedRandIndex(pam4$clustering, seg_true)
+```
+
+Change `eval: false` to `eval: true` to run it. Does it beat k-means?
+
+## Client summary (3 to 5 bullets)
+
+Write this last, for a marketing manager who has 30 seconds.
+
+V1:
+
+- Recommendation is four clusters to have the most approachable marketing strategy based on distinguishable groups.
+- Further analysis could improve the clusters and provide even clearer and treatable groups.
+- Based on the current clusters, the largest group with a low subscription are Empty-nest high earners that could be the target for improvement
+
+After revision;
+
+- Four customer groups: young renting families (34%), empty-nest high earners (29%), homeowning families (19%) and young urban renters (18%).
+- Subscription is driven by life stage, not income: young urban renters subscribe at about twice the rate of empty-nest high earners (18% vs. 9%).
+- Grow: target lookalikes of young urban renters, our most responsive group, with low-cost digital channels.
+- Test: empty-nest high earners are a large, affluent group with low uptake. A small offer test would show whether the barrier is the product or the message. 

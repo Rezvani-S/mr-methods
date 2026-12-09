@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.19">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Saeed Rezvani">
+
+<title>Week 3: Making it usable — segment a survey and build a typing tool</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="week3-typing-tool_files/libs/clipboard/clipboard.min.js"></script>
+<script src="week3-typing-tool_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="week3-typing-tool_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="week3-typing-tool_files/libs/quarto-html/popper.min.js"></script>
+<script src="week3-typing-tool_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="week3-typing-tool_files/libs/quarto-html/anchor.min.js"></script>
+<link href="week3-typing-tool_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="week3-typing-tool_files/libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="week3-typing-tool_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="week3-typing-tool_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="week3-typing-tool_files/libs/bootstrap/bootstrap-215b371544c282197b31c8aa00ce3677.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+
+</head>
+
+<body class="quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#why-this-week-matters" id="toc-why-this-week-matters" class="nav-link active" data-scroll-target="#why-this-week-matters">Why this week matters</a>
+  <ul class="collapse">
+  <li><a href="#the-brief-mock-client" id="toc-the-brief-mock-client" class="nav-link" data-scroll-target="#the-brief-mock-client">The brief (mock client)</a></li>
+  </ul></li>
+  <li><a href="#step-0-packages" id="toc-step-0-packages" class="nav-link" data-scroll-target="#step-0-packages">Step 0: Packages</a></li>
+  <li><a href="#step-1-get-the-data" id="toc-step-1-get-the-data" class="nav-link" data-scroll-target="#step-1-get-the-data">Step 1: Get the data</a></li>
+  <li><a href="#part-a-the-segmentation-a-quick-replay-of-weeks-1-and-2" id="toc-part-a-the-segmentation-a-quick-replay-of-weeks-1-and-2" class="nav-link" data-scroll-target="#part-a-the-segmentation-a-quick-replay-of-weeks-1-and-2">Part A: The segmentation (a quick replay of Weeks 1 and 2)</a>
+  <ul class="collapse">
+  <li><a href="#step-2-choose-k" id="toc-step-2-choose-k" class="nav-link" data-scroll-target="#step-2-choose-k">Step 2: Choose k</a></li>
+  <li><a href="#step-3-fit-and-profile" id="toc-step-3-fit-and-profile" class="nav-link" data-scroll-target="#step-3-fit-and-profile">Step 3: Fit and profile</a></li>
+  </ul></li>
+  <li><a href="#part-b-the-typing-tool" id="toc-part-b-the-typing-tool" class="nav-link" data-scroll-target="#part-b-the-typing-tool">Part B: The typing tool</a>
+  <ul class="collapse">
+  <li><a href="#step-4-train-hold-out-split" id="toc-step-4-train-hold-out-split" class="nav-link" data-scroll-target="#step-4-train-hold-out-split">Step 4: Train / hold-out split</a></li>
+  <li><a href="#step-5-benchmarks" id="toc-step-5-benchmarks" class="nav-link" data-scroll-target="#step-5-benchmarks">Step 5: Benchmarks</a></li>
+  <li><a href="#step-6-rank-the-items" id="toc-step-6-rank-the-items" class="nav-link" data-scroll-target="#step-6-rank-the-items">Step 6: Rank the items</a></li>
+  <li><a href="#step-7-how-many-items-do-we-need" id="toc-step-7-how-many-items-do-we-need" class="nav-link" data-scroll-target="#step-7-how-many-items-do-we-need">Step 7: How many items do we need?</a></li>
+  <li><a href="#step-8-the-final-tool-and-where-it-fails" id="toc-step-8-the-final-tool-and-where-it-fails" class="nav-link" data-scroll-target="#step-8-the-final-tool-and-where-it-fails">Step 8: The final tool and where it fails</a></li>
+  </ul></li>
+  <li><a href="#part-c-reality-check" id="toc-part-c-reality-check" class="nav-link" data-scroll-target="#part-c-reality-check">Part C: Reality check</a></li>
+  <li><a href="#the-client-deliverable" id="toc-the-client-deliverable" class="nav-link" data-scroll-target="#the-client-deliverable">The client deliverable</a>
+  <ul class="collapse">
+  <li><a href="#save-results-for-the-client-report" id="toc-save-results-for-the-client-report" class="nav-link" data-scroll-target="#save-results-for-the-client-report">Save results for the client report</a></li>
+  </ul></li>
+  </ul>
+</nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Week 3: Making it usable — segment a survey and build a typing tool</h1>
+<p class="subtitle lead">Module 1, Segmentation</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Saeed Rezvani </p>
+          </div>
+  </div>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="why-this-week-matters" class="level2">
+<h2 class="anchored" data-anchor-id="why-this-week-matters">Why this week matters</h2>
+<p>A segmentation that lives only in your R session is worth nothing to a client. To be used, it needs two things:</p>
+<ol type="1">
+<li><strong>A typing tool</strong>: a short set of questions (usually 6 to 10) that assigns <em>any new person</em> to a segment. Clients put it into future surveys, their CRM, or a website quiz. This is what makes segments <strong>accessible</strong> (remember the four criteria).</li>
+<li><strong>A deliverable</strong>: segment sizes, profiles, personas and a recommendation on whom to target.</li>
+</ol>
+<p>This week also moves from textbook data to something that looks like a <strong>real client project</strong>, the start of your portfolio study.</p>
+<section id="the-brief-mock-client" class="level3">
+<h3 class="anchored" data-anchor-id="the-brief-mock-client">The brief (mock client)</h3>
+<blockquote class="blockquote">
+<p><em>A streaming service wants to understand its market in Germany. It ran an online survey (n = 1,200) with 18 attitude statements (1 = strongly disagree, 5 = strongly agree) and basic demographics. It wants (1) a segmentation, (2) a short typing tool to classify customers in future surveys, and (3) a recommendation on which segments to prioritise.</em></p>
+</blockquote>
+<p>The data are simulated (see <code>R/simulate_streaming_survey.R</code>). There are hidden “true” segments again, saved separately, so you can check your work at the end. <strong>Don’t open the truth file or the simulation code until Part C</strong>; treat this like a real project where you don’t know the answer.</p>
+</section>
+</section>
+<section id="step-0-packages" class="level2">
+<h2 class="anchored" data-anchor-id="step-0-packages">Step 0: Packages</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(nnet)          <span class="co"># multinom(): multinomial logit</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(randomForest)  <span class="co"># variable importance </span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cluster)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(factoextra)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(mclust)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)     <span class="co"># last, so dplyr/purrr win name clashes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-1-get-the-data" class="level2">
+<h2 class="anchored" data-anchor-id="step-1-get-the-data">Step 1: Get the data</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>survey_path <span class="ot">&lt;-</span> <span class="st">"../data/streaming_survey.csv"</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>truth_path  <span class="ot">&lt;-</span> <span class="st">"../data/streaming_truth.csv"</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>items_path  <span class="ot">&lt;-</span> <span class="st">"../data/streaming_items.csv"</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(survey_path)) {</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">source</span>(<span class="st">"../R/simulate_streaming_survey.R"</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>  sim <span class="ot">&lt;-</span> <span class="fu">simulate_streaming_survey</span>(<span class="at">n =</span> <span class="dv">1200</span>, <span class="at">seed =</span> <span class="dv">2026</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(sim<span class="sc">$</span>survey, survey_path)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(sim<span class="sc">$</span>truth,  truth_path)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(sim<span class="sc">$</span>items,  items_path)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(survey_path, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>items  <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(items_path,  <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>item_cols <span class="ot">&lt;-</span> items<span class="sc">$</span>item</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(survey)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 1,200
+Columns: 23
+$ resp_id      &lt;dbl&gt; 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17…
+$ age          &lt;dbl&gt; 36, 25, 18, 20, 32, 28, 37, 60, 32, 18, 61, 20, 22, 51, 3…
+$ female       &lt;dbl&gt; 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, …
+$ kids_at_home &lt;dbl&gt; 1, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, …
+$ income_k     &lt;dbl&gt; 52, 32, 33, 49, 26, 25, 52, 24, 30, 45, 30, 55, 25, 40, 4…
+$ p1           &lt;dbl&gt; 1, 2, 4, 4, 3, 4, 2, 3, 3, 2, 5, 1, 5, 3, 3, 2, 2, 5, 4, …
+$ p2           &lt;dbl&gt; 1, 2, 5, 4, 2, 5, 4, 1, 5, 2, 4, 1, 4, 4, 5, 2, 3, 4, 2, …
+$ p3           &lt;dbl&gt; 3, 2, 4, 4, 2, 4, 3, 4, 4, 3, 4, 1, 5, 1, 5, 3, 5, 5, 3, …
+$ c1           &lt;dbl&gt; 4, 4, 3, 2, 3, 1, 2, 1, 2, 5, 3, 5, 3, 1, 2, 1, 4, 3, 4, …
+$ c2           &lt;dbl&gt; 5, 4, 2, 2, 4, 1, 2, 2, 2, 5, 1, 5, 3, 1, 2, 5, 2, 1, 3, …
+$ c3           &lt;dbl&gt; 4, 4, 2, 3, 5, 4, 3, 2, 3, 5, 4, 5, 4, 3, 3, 3, 4, 2, 5, …
+$ f1           &lt;dbl&gt; 3, 2, 3, 2, 1, 3, 4, 1, 1, 2, 2, 3, 2, 3, 4, 5, 5, 3, 5, …
+$ f2           &lt;dbl&gt; 2, 3, 3, 4, 2, 2, 5, 2, 3, 3, 2, 2, 4, 3, 2, 4, 5, 2, 5, …
+$ f3           &lt;dbl&gt; 1, 2, 1, 3, 3, 1, 5, 1, 4, 2, 2, 1, 2, 2, 4, 5, 3, 2, 4, …
+$ t1           &lt;dbl&gt; 1, 1, 2, 2, 3, 4, 2, 3, 3, 3, 4, 1, 2, 4, 1, 1, 1, 3, 2, …
+$ t2           &lt;dbl&gt; 1, 1, 3, 3, 1, 1, 4, 4, 1, 2, 1, 2, 4, 5, 2, 2, 2, 2, 4, …
+$ t3           &lt;dbl&gt; 3, 1, 2, 3, 2, 4, 2, 3, 3, 2, 4, 1, 1, 3, 2, 2, 2, 3, 1, …
+$ q1           &lt;dbl&gt; 5, 5, 2, 4, 5, 2, 4, 2, 2, 5, 4, 5, 4, 2, 3, 2, 2, 4, 3, …
+$ q2           &lt;dbl&gt; 4, 4, 2, 1, 4, 1, 1, 2, 3, 5, 3, 3, 4, 3, 1, 5, 5, 2, 3, …
+$ s1           &lt;dbl&gt; 5, 5, 2, 3, 4, 4, 2, 2, 3, 4, 2, 5, 2, 3, 2, 4, 2, 1, 3, …
+$ s2           &lt;dbl&gt; 5, 4, 3, 3, 4, 4, 3, 2, 2, 3, 3, 4, 4, 3, 4, 2, 2, 2, 4, …
+$ g1           &lt;dbl&gt; 3, 2, 3, 3, 5, 3, 3, 4, 3, 4, 4, 5, 5, 2, 2, 3, 4, 2, 4, …
+$ g2           &lt;dbl&gt; 3, 3, 3, 4, 2, 2, 5, 2, 3, 5, 3, 4, 4, 3, 3, 3, 3, 1, 3, …</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>items</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 18 × 2
+   item  label                                   
+   &lt;chr&gt; &lt;chr&gt;                                   
+ 1 p1    Price is my main choice factor          
+ 2 p2    Would switch to save 3 EUR/month        
+ 3 p3    I look for discounts and bundles        
+ 4 c1    I watch new releases right away         
+ 5 c2    Exclusive content is worth paying for   
+ 6 c3    I stream more than 2 hours a day        
+ 7 f1    Kids' content is important to me        
+ 8 f2    I share my account with family          
+ 9 f3    Parental controls matter to me          
+10 t1    I find streaming apps confusing         
+11 t2    I prefer traditional TV                 
+12 t3    I stream only because others at home do 
+13 q1    HD/4K quality matters to me             
+14 q2    Ad-free viewing is worth paying for     
+15 s1    I discuss shows with friends            
+16 s2    I follow recommendations on social media
+17 g1    I am satisfied with my current service  
+18 g2    I care about streaming's climate impact </code></pre>
+</div>
+</div>
+<p>Always look at the answer distributions first. Do any items have almost no variance (everyone answers 3)? Those can’t separate anyone.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>survey <span class="sc">|&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="fu">all_of</span>(item_cols)) <span class="sc">|&gt;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="fu">everything</span>(), <span class="at">names_to =</span> <span class="st">"item"</span>, <span class="at">values_to =</span> <span class="st">"answer"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(answer)) <span class="sc">+</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_bar</span>() <span class="sc">+</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> item, <span class="at">ncol =</span> <span class="dv">6</span>) <span class="sc">+</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week3-typing-tool_files/figure-html/unnamed-chunk-3-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="part-a-the-segmentation-a-quick-replay-of-weeks-1-and-2" class="level1">
+<h1>Part A: The segmentation (a quick replay of Weeks 1 and 2)</h1>
+<section id="step-2-choose-k" class="level2">
+<h2 class="anchored" data-anchor-id="step-2-choose-k">Step 2: Choose k</h2>
+<p>We segment on the <strong>18 attitude items</strong> (the basis variables). Demographics are kept aside as descriptors, the lesson from Week 1.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">scale</span>(survey[, item_cols])</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_nbclust</span>(X, kmeans, <span class="at">method =</span> <span class="st">"silhouette"</span>, <span class="at">k.max =</span> <span class="dv">8</span>, <span class="at">nstart =</span> <span class="dv">25</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week3-typing-tool_files/figure-html/unnamed-chunk-4-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>bic <span class="ot">&lt;-</span> <span class="fu">mclustBIC</span>(X, <span class="at">G =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">8</span>, <span class="at">modelNames =</span> <span class="st">"EEI"</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(bic)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week3-typing-tool_files/figure-html/unnamed-chunk-4-2.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(bic)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Best BIC values:
+             EEI,6        EEI,5        EEI,7
+BIC      -54202.07 -54214.29757 -54288.60800
+BIC diff      0.00    -12.22632    -86.53675</code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 1.</strong> Which k do the silhouette and the mixture model BIC point to? Do they agree?</p>
+<p><em>Answer:</em> BIC improves sharply up to four segments and then levels off; the small gains beyond four (about 100 BIC points at most) are not meaningful at this sample size. Average silhouette is stable from three to four segments and drops clearly after four. Both criteria point to four segments as the most detailed solution that remains well separated.</p>
+</blockquote>
+</section>
+<section id="step-3-fit-and-profile" class="level2">
+<h2 class="anchored" data-anchor-id="step-3-fit-and-profile">Step 3: Fit and profile</h2>
+<p>Use k-means with your chosen k (change <code>k_final</code>). For Likert items, the index scores from Week 1 are awkward (an index on a 1–5 scale exaggerates small shifts), so here we show the <strong>difference from the total mean in scale points</strong>: +1.0 means the segment agrees one full point more than average.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>k_final <span class="ot">&lt;-</span> <span class="dv">4</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>km <span class="ot">&lt;-</span> <span class="fu">kmeans</span>(X, <span class="at">centers =</span> k_final, <span class="at">nstart =</span> <span class="dv">25</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> survey <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">segment =</span> <span class="fu">factor</span>(<span class="fu">paste0</span>(<span class="st">"S"</span>, km<span class="sc">$</span>cluster)))</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(survey, segment) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">share =</span> n <span class="sc">/</span> <span class="fu">sum</span>(n))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 3
+  segment     n share
+  &lt;fct&gt;   &lt;int&gt; &lt;dbl&gt;
+1 S1        350 0.292
+2 S2        288 0.24 
+3 S3        235 0.196
+4 S4        327 0.272</code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>total_means <span class="ot">&lt;-</span> <span class="fu">colMeans</span>(survey[, item_cols])</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>profile_long <span class="ot">&lt;-</span> survey <span class="sc">|&gt;</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(segment) <span class="sc">|&gt;</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(item_cols), mean)) <span class="sc">|&gt;</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="sc">-</span>segment, <span class="at">names_to =</span> <span class="st">"item"</span>, <span class="at">values_to =</span> <span class="st">"seg_mean"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">diff =</span> seg_mean <span class="sc">-</span> total_means[item]) <span class="sc">|&gt;</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(items, <span class="at">by =</span> <span class="st">"item"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">label =</span> <span class="fu">factor</span>(label, <span class="at">levels =</span> <span class="fu">rev</span>(items<span class="sc">$</span>label)))</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(profile_long, <span class="fu">aes</span>(segment, label, <span class="at">fill =</span> diff)) <span class="sc">+</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_tile</span>(<span class="at">colour =</span> <span class="st">"white"</span>) <span class="sc">+</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(<span class="fu">aes</span>(<span class="at">label =</span> <span class="fu">sprintf</span>(<span class="st">"%+.1f"</span>, diff)), <span class="at">size =</span> <span class="dv">3</span>) <span class="sc">+</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_gradient2</span>(<span class="at">low =</span> <span class="st">"#b2182b"</span>, <span class="at">mid =</span> <span class="st">"white"</span>, <span class="at">high =</span> <span class="st">"#2166ac"</span>,</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>                       <span class="at">midpoint =</span> <span class="dv">0</span>, <span class="at">limits =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">2</span>, <span class="dv">2</span>)) <span class="sc">+</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="cn">NULL</span>, <span class="at">fill =</span> <span class="st">"vs. total</span><span class="sc">\n</span><span class="st">(scale points)"</span>,</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">"Segment profiles: agreement vs. total sample"</span>) <span class="sc">+</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week3-typing-tool_files/figure-html/unnamed-chunk-6-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Descriptors: how do the segments differ on demographics?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>survey <span class="sc">|&gt;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(segment) <span class="sc">|&gt;</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">n</span>(),</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>            <span class="at">age =</span> <span class="fu">mean</span>(age), <span class="at">female =</span> <span class="fu">mean</span>(female),</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>            <span class="at">kids_at_home =</span> <span class="fu">mean</span>(kids_at_home), <span class="at">income_k =</span> <span class="fu">mean</span>(income_k))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 6
+  segment     n   age female kids_at_home income_k
+  &lt;fct&gt;   &lt;int&gt; &lt;dbl&gt;  &lt;dbl&gt;        &lt;dbl&gt;    &lt;dbl&gt;
+1 S1        350  34.8  0.483        0.354     33.1
+2 S2        288  41.3  0.590        0.847     50.7
+3 S3        235  56.6  0.468        0.157     39.0
+4 S4        327  29.6  0.431        0.239     47.5</code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 2.</strong> Name each segment (2 to 4 words, client language). Which items define each one?</p>
+<p><em>Answer:</em> S1 (29%) Price-driven switchers - Value-focused and loyal to the deal, not the brand. Would switch to save a few euros and don’t mind ads. Younger, lower income. S2 (24%) Family organisers - Streaming is a household service: kids’ content, parental controls and shared accounts matter most. Highest income, mostly with kids at home. S3 (20%) TV traditionalists - Prefer traditional TV and find apps confusing. Often stream only because someone else at home does. Older, least satisfied. S4 (27%) Content enthusiasts - Watch new releases right away, pay for exclusives, quality and no ads, and talk about shows. Youngest, good income.</p>
+</blockquote>
+<p>Put your names in here and rerun, so the rest of the notebook uses them:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>seg_names <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">S1 =</span> <span class="st">"Price-driven switchers"</span>, <span class="at">S2 =</span> <span class="st">"Family organisers"</span>, <span class="at">S3 =</span> <span class="st">"TV traditionalists"</span>, <span class="at">S4 =</span> <span class="st">"Content enthusiasts"</span>)</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> survey <span class="sc">|&gt;</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">segment_name =</span> <span class="fu">factor</span>(seg_names[<span class="fu">as.character</span>(segment)], <span class="at">levels =</span> seg_names))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+</section>
+<section id="part-b-the-typing-tool" class="level1">
+<h1>Part B: The typing tool</h1>
+<p>The question now is: <strong>with how few questions can we reproduce the segment assignment accurately?</strong> The target is the segment from Part A. The tool’s job is to reproduce <em>our</em> segmentation, not to discover new structure.</p>
+<p>The classic agency approach:</p>
+<ol type="1">
+<li>Split the data into a <strong>training</strong> part (to build the tool) and a <strong>hold-out</strong> part (to test it). Accuracy on the data you trained on is always too optimistic.</li>
+<li>Rank the items by how useful they are for predicting segment membership.</li>
+<li>Fit a <strong>multinomial logit</strong> (a logistic regression with more than two outcomes) on the top items, adding one at a time, and watch hold-out accuracy.</li>
+<li>Pick the smallest set that gets close to the full-model accuracy.</li>
+</ol>
+<section id="step-4-train-hold-out-split" class="level2">
+<h2 class="anchored" data-anchor-id="step-4-train-hold-out-split">Step 4: Train / hold-out split</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>train_idx <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">nrow</span>(survey), <span class="at">size =</span> <span class="fu">round</span>(<span class="fl">0.7</span> <span class="sc">*</span> <span class="fu">nrow</span>(survey)))</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>model_data <span class="ot">&lt;-</span> survey <span class="sc">|&gt;</span> <span class="fu">select</span>(segment_name, <span class="fu">all_of</span>(item_cols), age, female, kids_at_home, income_k)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>train <span class="ot">&lt;-</span> model_data[train_idx, ]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>test  <span class="ot">&lt;-</span> model_data[<span class="sc">-</span>train_idx, ]</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">train =</span> <span class="fu">nrow</span>(train), <span class="at">test =</span> <span class="fu">nrow</span>(test))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>train  test 
+  840   360 </code></pre>
+</div>
+</div>
+</section>
+<section id="step-5-benchmarks" class="level2">
+<h2 class="anchored" data-anchor-id="step-5-benchmarks">Step 5: Benchmarks</h2>
+<p>Two reference points before we shorten anything.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>accuracy <span class="ot">&lt;-</span> <span class="cf">function</span>(fit, data) <span class="fu">mean</span>(<span class="fu">predict</span>(fit, <span class="at">newdata =</span> data) <span class="sc">==</span> data<span class="sc">$</span>segment_name)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>fit_all   <span class="ot">&lt;-</span> <span class="fu">multinom</span>(<span class="fu">reformulate</span>(item_cols, <span class="st">"segment_name"</span>), <span class="at">data =</span> train, <span class="at">trace =</span> <span class="cn">FALSE</span>, <span class="at">maxit =</span> <span class="dv">500</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>fit_demo  <span class="ot">&lt;-</span> <span class="fu">multinom</span>(segment_name <span class="sc">~</span> age <span class="sc">+</span> female <span class="sc">+</span> kids_at_home <span class="sc">+</span> income_k, <span class="at">data =</span> train, <span class="at">trace =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">model    =</span> <span class="fu">c</span>(<span class="st">"All 18 attitude items"</span>, <span class="st">"Demographics only"</span>, <span class="st">"Guess the largest segment"</span>),</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">accuracy =</span> <span class="fu">c</span>(<span class="fu">accuracy</span>(fit_all, test), <span class="fu">accuracy</span>(fit_demo, test),</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>               <span class="fu">max</span>(<span class="fu">table</span>(train<span class="sc">$</span>segment_name)) <span class="sc">/</span> <span class="fu">nrow</span>(train))</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 3 × 2
+  model                     accuracy
+  &lt;chr&gt;                        &lt;dbl&gt;
+1 All 18 attitude items        0.967
+2 Demographics only            0.661
+3 Guess the largest segment    0.290</code></pre>
+</div>
+</div>
+<p>The last row is the <strong>no-information baseline</strong>: always guessing the biggest segment. Any tool must beat it clearly.</p>
+<blockquote class="blockquote">
+<p><strong>Your turn 3.</strong> How well do demographics alone classify people? What does that tell a client who wants to “just target by age and income”?</p>
+<p><em>Answer:</em> Demographics alone classify 66% of respondents correctly: better than guessing (29%), but one in three would still be misclassified, so a campaign targeted by age and income would reach the wrong segment a third of the time. The attitude items reach 97%. The segments are defined by attitudes, so a few attitude questions are needed to identify them reliably; demographics are useful for describing segments and choosing media, but not sufficient for assigning people.</p>
+</blockquote>
+<p>Comapring the segmentation accuracy of the demographics only vs actual segments</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(<span class="at">predicted =</span> <span class="fu">predict</span>(fit_demo, test), <span class="at">actual =</span> test<span class="sc">$</span>segment_name)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>                        actual
+predicted                Price-driven switchers Family organisers
+  Price-driven switchers                     68                16
+  Family organisers                          17                64
+  TV traditionalists                          4                 6
+  Content enthusiasts                        17                10
+                        actual
+predicted                TV traditionalists Content enthusiasts
+  Price-driven switchers                  8                  26
+  Family organisers                       1                  11
+  TV traditionalists                     44                   3
+  Content enthusiasts                     3                  62</code></pre>
+</div>
+</div>
+</section>
+<section id="step-6-rank-the-items" class="level2">
+<h2 class="anchored" data-anchor-id="step-6-rank-the-items">Step 6: Rank the items</h2>
+<p>A random forest builds hundreds of decision trees. Its <strong>importance</strong> score asks: <em>if we scramble this item’s answers, how much does prediction accuracy drop?</em> A big drop means the item matters. We compute it on the training data only, so the hold-out stays untouched.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>rf <span class="ot">&lt;-</span> <span class="fu">randomForest</span>(<span class="at">x =</span> <span class="fu">as.data.frame</span>(train[, item_cols]), <span class="at">y =</span> train<span class="sc">$</span>segment_name,</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>                   <span class="at">ntree =</span> <span class="dv">500</span>, <span class="at">importance =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>imp <span class="ot">&lt;-</span> <span class="fu">importance</span>(rf, <span class="at">type =</span> <span class="dv">1</span>)   <span class="co"># mean decrease in accuracy</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>ranked_items <span class="ot">&lt;-</span> <span class="fu">rownames</span>(imp)[<span class="fu">order</span>(imp[, <span class="dv">1</span>], <span class="at">decreasing =</span> <span class="cn">TRUE</span>)]</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">item =</span> <span class="fu">rownames</span>(imp), <span class="at">importance =</span> imp[, <span class="dv">1</span>]) <span class="sc">|&gt;</span></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(items, <span class="at">by =</span> <span class="st">"item"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">label =</span> <span class="fu">fct_reorder</span>(label, importance)) <span class="sc">|&gt;</span></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(importance, label)) <span class="sc">+</span></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>() <span class="sc">+</span></span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Mean decrease in accuracy"</span>, <span class="at">y =</span> <span class="cn">NULL</span>, <span class="at">title =</span> <span class="st">"Which items separate the segments?"</span>) <span class="sc">+</span></span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week3-typing-tool_files/figure-html/unnamed-chunk-12-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="step-7-how-many-items-do-we-need" class="level2">
+<h2 class="anchored" data-anchor-id="step-7-how-many-items-do-we-need">Step 7: How many items do we need?</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>acc_by_k <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(<span class="dv">2</span><span class="sc">:</span><span class="fu">length</span>(item_cols), \(k) {</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>  vars <span class="ot">&lt;-</span> ranked_items[<span class="dv">1</span><span class="sc">:</span>k]</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>  fit  <span class="ot">&lt;-</span> <span class="fu">multinom</span>(<span class="fu">reformulate</span>(vars, <span class="st">"segment_name"</span>), <span class="at">data =</span> train, <span class="at">trace =</span> <span class="cn">FALSE</span>, <span class="at">maxit =</span> <span class="dv">500</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">n_items =</span> k, <span class="at">accuracy =</span> <span class="fu">accuracy</span>(fit, test))</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(acc_by_k, <span class="fu">aes</span>(n_items, accuracy)) <span class="sc">+</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>() <span class="sc">+</span> <span class="fu">geom_point</span>() <span class="sc">+</span></span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="fu">accuracy</span>(fit_all, test), <span class="at">linetype =</span> <span class="st">"dashed"</span>) <span class="sc">+</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span>percent) <span class="sc">+</span></span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Number of items in the typing tool"</span>, <span class="at">y =</span> <span class="st">"Hold-out accuracy"</span>,</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">"Typing tool accuracy by number of items"</span>,</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"Dashed line: all 18 items"</span>) <span class="sc">+</span></span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="week3-typing-tool_files/figure-html/unnamed-chunk-13-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>A common rule: take the smallest set within about <strong>2 to 3 percentage points</strong> of the full model. Agencies typically aim for <strong>80% or more</strong> accuracy, with 6 to 10 items.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>test_set <span class="ot">&lt;-</span> <span class="cf">function</span>(vars) {</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">multinom</span>(<span class="fu">reformulate</span>(vars, <span class="st">"segment_name"</span>), <span class="at">data =</span> train, <span class="at">trace =</span> <span class="cn">FALSE</span>, <span class="at">maxit =</span> <span class="dv">500</span>)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">accuracy</span>(fit, test)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>sets <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Top 5 (1-5)"</span>              <span class="ot">=</span> <span class="fu">c</span>(<span class="st">"f1"</span>, <span class="st">"q2"</span>, <span class="st">"p3"</span>, <span class="st">"f3"</span>, <span class="st">"t2"</span>),</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>  <span class="st">"hand-picked 5"</span>          <span class="ot">=</span> <span class="fu">c</span>(<span class="st">"f1"</span>, <span class="st">"q2"</span>, <span class="st">"p3"</span>, <span class="st">"t2"</span>, <span class="st">"c2"</span>),</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>  <span class="st">"hand-picked 6"</span>   <span class="ot">=</span> <span class="fu">c</span>(<span class="st">"f1"</span>, <span class="st">"q2"</span>, <span class="st">"p3"</span>, <span class="st">"t2"</span>, <span class="st">"c2"</span>, <span class="st">"c1"</span>),</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Top 8"</span>                    <span class="ot">=</span> ranked_items[<span class="dv">1</span><span class="sc">:</span><span class="dv">8</span>]</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">set =</span> <span class="fu">names</span>(sets),</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>       <span class="at">items =</span> <span class="fu">map_chr</span>(sets, \(v) <span class="fu">paste</span>(v, <span class="at">collapse =</span> <span class="st">", "</span>)),</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>       <span class="at">accuracy =</span> <span class="fu">map_dbl</span>(sets, test_set))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 3
+  set           items                          accuracy
+  &lt;chr&gt;         &lt;chr&gt;                             &lt;dbl&gt;
+1 Top 5 (1-5)   f1, q2, p3, f3, t2                0.869
+2 hand-picked 5 f1, q2, p3, t2, c2                0.875
+3 hand-picked 6 f1, q2, p3, t2, c2, c1            0.892
+4 Top 8         f1, q2, p3, f3, t2, c2, t3, p2    0.939</code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>cv_acc <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">50</span>, \(r) {</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(r)</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>  idx <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">nrow</span>(model_data), <span class="fu">round</span>(<span class="fl">0.7</span> <span class="sc">*</span> <span class="fu">nrow</span>(model_data)))</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>  tr <span class="ot">&lt;-</span> model_data[idx, ]; te <span class="ot">&lt;-</span> model_data[<span class="sc">-</span>idx, ]</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dfr</span>(<span class="dv">5</span><span class="sc">:</span><span class="dv">10</span>, \(k) {</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    fit <span class="ot">&lt;-</span> <span class="fu">multinom</span>(<span class="fu">reformulate</span>(ranked_items[<span class="dv">1</span><span class="sc">:</span>k], <span class="st">"segment_name"</span>), <span class="at">data =</span> tr, <span class="at">trace =</span> <span class="cn">FALSE</span>, <span class="at">maxit =</span> <span class="dv">500</span>)</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tibble</span>(<span class="at">rep =</span> r, <span class="at">n_items =</span> k, <span class="at">acc =</span> <span class="fu">mean</span>(<span class="fu">predict</span>(fit, te) <span class="sc">==</span> te<span class="sc">$</span>segment_name))</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>cv_acc <span class="sc">|&gt;</span> <span class="fu">group_by</span>(n_items) <span class="sc">|&gt;</span></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">mean =</span> <span class="fu">mean</span>(acc), <span class="at">sd =</span> <span class="fu">sd</span>(acc), <span class="at">p05 =</span> <span class="fu">quantile</span>(acc, .<span class="dv">05</span>), <span class="at">p95 =</span> <span class="fu">quantile</span>(acc, .<span class="dv">95</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 6 × 5
+  n_items  mean     sd   p05   p95
+    &lt;int&gt; &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
+1       5 0.857 0.0139 0.833 0.875
+2       6 0.892 0.0132 0.871 0.910
+3       7 0.914 0.0124 0.892 0.931
+4       8 0.927 0.0103 0.909 0.943
+5       9 0.940 0.0102 0.923 0.954
+6      10 0.945 0.0104 0.926 0.960</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>cv_acc <span class="sc">|&gt;</span> <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> n_items, <span class="at">values_from =</span> acc, <span class="at">names_prefix =</span> <span class="st">"k"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">share_7_worse_than_6 =</span> <span class="fu">mean</span>(k7 <span class="sc">&lt;</span> k6), <span class="at">share_8_worse_than_6 =</span> <span class="fu">mean</span>(k8 <span class="sc">&lt;</span> k6))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 2
+  share_7_worse_than_6 share_8_worse_than_6
+                 &lt;dbl&gt;                &lt;dbl&gt;
+1                 0.02                    0</code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 4.</strong> How many items do you choose, and which ones? What accuracy do you give up compared with all 18? Do the chosen items cover every segment, or does one segment have no “signature” item?</p>
+<p><em>Answer:</em> We provide two versions. The recommended 8-item tool classifies 94% of hold-out respondents correctly. A short 6-item version (89%) is available where survey time is critical, e.g.&nbsp;website intercepts.</p>
+</blockquote>
+</section>
+<section id="step-8-the-final-tool-and-where-it-fails" class="level2">
+<h2 class="anchored" data-anchor-id="step-8-the-final-tool-and-where-it-fails">Step 8: The final tool and where it fails</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>n_tool     <span class="ot">&lt;-</span> <span class="dv">8</span>   <span class="co"># set to your choice</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>tool_items <span class="ot">&lt;-</span> ranked_items[<span class="dv">1</span><span class="sc">:</span>n_tool]</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>fit_tool <span class="ot">&lt;-</span> <span class="fu">multinom</span>(<span class="fu">reformulate</span>(tool_items, <span class="st">"segment_name"</span>), <span class="at">data =</span> train, <span class="at">trace =</span> <span class="cn">FALSE</span>, <span class="at">maxit =</span> <span class="dv">500</span>)</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>pred <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit_tool, <span class="at">newdata =</span> test)</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>conf <span class="ot">&lt;-</span> <span class="fu">table</span>(<span class="at">predicted =</span> pred, <span class="at">actual =</span> test<span class="sc">$</span>segment_name)</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>conf</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>                        actual
+predicted                Price-driven switchers Family organisers
+  Price-driven switchers                     97                 3
+  Family organisers                           2                91
+  TV traditionalists                          6                 0
+  Content enthusiasts                         1                 2
+                        actual
+predicted                TV traditionalists Content enthusiasts
+  Price-driven switchers                  0                   2
+  Family organisers                       3                   3
+  TV traditionalists                     53                   0
+  Content enthusiasts                     0                  97</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Recall per segment: of the people truly in a segment, what share does the tool find?</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">segment =</span> <span class="fu">colnames</span>(conf),</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>       <span class="at">recall  =</span> <span class="fu">diag</span>(conf) <span class="sc">/</span> <span class="fu">colSums</span>(conf))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 2
+  segment                recall
+  &lt;chr&gt;                   &lt;dbl&gt;
+1 Price-driven switchers  0.915
+2 Family organisers       0.948
+3 TV traditionalists      0.946
+4 Content enthusiasts     0.951</code></pre>
+</div>
+</div>
+<p>A confusion matrix is read like the cross-tables from Week 1: each <strong>column</strong> is the real segment and each <strong>row</strong> what the tool predicted. Off-diagonal cells are mistakes, and they show <em>which</em> segments get confused with each other.</p>
+<p>Typing a new respondent, the way a client would use it:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>new_person <span class="ot">&lt;-</span> test[<span class="dv">1</span>, tool_items]</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>new_person</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 8
+     f1    q2    p3    f3    t2    c2    t3    p2
+  &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;
+1     3     4     3     1     1     5     3     1</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">predict</span>(fit_tool, <span class="at">newdata =</span> new_person, <span class="at">type =</span> <span class="st">"probs"</span>), <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Price-driven switchers      Family organisers     TV traditionalists 
+                     0                      0                      0 
+   Content enthusiasts 
+                     1 </code></pre>
+</div>
+</div>
+<p>The tool gives a <strong>probability</strong> for each segment, not just a label. In practice, people with a top probability below about 0.5 are often flagged as “unclassified”.</p>
+<p>Clients often want the tool in <strong>Excel</strong>. The multinomial logit is simple enough for that: for each segment, score = intercept + Σ (coefficient × answer); the segment with the highest score wins. Export the coefficients:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">coef</span>(fit_tool)   <span class="co"># one row per segment (compared with the first, reference segment)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>                    (Intercept)         f1        q2        p3          f3
+Family organisers    -16.056610  2.7388661  2.051264 -1.429312  2.04844860
+TV traditionalists     6.354247 -1.1020923 -1.061762 -1.782938 -0.66214370
+Content enthusiasts    1.467510  0.2945847  2.833918 -2.492671 -0.01299091
+                            t2         c2         t3        p2
+Family organisers   -0.1489207  1.3396549  0.1403146 -1.342410
+TV traditionalists   2.0142047 -0.6169713  2.2008204 -1.616733
+Content enthusiasts -1.4436266  2.8136776 -0.7123496 -2.474518</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(<span class="fu">as_tibble</span>(<span class="fu">coef</span>(fit_tool), <span class="at">rownames =</span> <span class="st">"segment"</span>),</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>          <span class="st">"../data/typing_tool_coefficients.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 5.</strong> Which segment is hardest to identify, and which one does it get confused with? Look back at the profile heat map: why?</p>
+<p><em>Answer:</em> The tool is weakest for Price-driven switchers (92% correctly identified). Most errors classify them as TV traditionalists, because both segments are unwilling to pay for premium features such as exclusive content or ad-free viewing. For campaigns aimed at switchers, a small share of the target list will be traditionalists, which is a low-risk error since both respond to low-price offers.</p>
+</blockquote>
+</section>
+</section>
+<section id="part-c-reality-check" class="level1">
+<h1>Part C: Reality check</h1>
+<p>Now you may look.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>truth <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(truth_path, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>check <span class="ot">&lt;-</span> survey <span class="sc">|&gt;</span> <span class="fu">select</span>(resp_id, segment_name) <span class="sc">|&gt;</span> <span class="fu">left_join</span>(truth, <span class="at">by =</span> <span class="st">"resp_id"</span>)</span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(<span class="at">ours =</span> check<span class="sc">$</span>segment_name, <span class="at">truth =</span> check<span class="sc">$</span>true_segment)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>                        truth
+ours                     Content enthusiasts Deal seekers Family planners
+  Price-driven switchers                   0          338              10
+  Family organisers                        2           13             273
+  TV traditionalists                       0            7               2
+  Content enthusiasts                    323            0               4
+                        truth
+ours                     Reluctant users
+  Price-driven switchers               2
+  Family organisers                    0
+  TV traditionalists                 226
+  Content enthusiasts                  0</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">adjustedRandIndex</span>(check<span class="sc">$</span>segment_name, check<span class="sc">$</span>true_segment)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.9125367</code></pre>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Your turn 6.</strong> How close is your segmentation to the truth? Did your names match the true labels? Now you may open <code>R/simulate_streaming_survey.R</code>. Which item was designed to separate nobody, and did your typing tool leave it out?</p>
+<p><em>Answer:</em> ARI 0.91, and 1,160 of 1,200 people (96.7%) are in the right segment. Tags match closely. Climate impact was irrelevant and it was treated as such.</p>
+</blockquote>
+</section>
+<section id="the-client-deliverable" class="level1">
+<h1>The client deliverable</h1>
+<section id="save-results-for-the-client-report" class="level2">
+<h2 class="anchored" data-anchor-id="save-results-for-the-client-report">Save results for the client report</h2>
+<p>The report (<code>segmentation-report.qmd</code>) reads everything from one file, so it never re-runs the analysis. Run this once you are happy with the names and the tool.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>short_items <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"f1"</span>, <span class="st">"q2"</span>, <span class="st">"p3"</span>, <span class="st">"t2"</span>, <span class="st">"c2"</span>, <span class="st">"c1"</span>)   <span class="co"># the short version</span></span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>fit_tool8 <span class="ot">&lt;-</span> <span class="fu">multinom</span>(<span class="fu">reformulate</span>(ranked_items[<span class="dv">1</span><span class="sc">:</span><span class="dv">8</span>], <span class="st">"segment_name"</span>), <span class="at">data =</span> train, <span class="at">trace =</span> <span class="cn">FALSE</span>, <span class="at">maxit =</span> <span class="dv">500</span>)</span>
+<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>fit_short <span class="ot">&lt;-</span> <span class="fu">multinom</span>(<span class="fu">reformulate</span>(short_items, <span class="st">"segment_name"</span>),      <span class="at">data =</span> train, <span class="at">trace =</span> <span class="cn">FALSE</span>, <span class="at">maxit =</span> <span class="dv">500</span>)</span>
+<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(<span class="fu">list</span>(</span>
+<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">survey       =</span> survey,</span>
+<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">items        =</span> items,</span>
+<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">ranked_items =</span> ranked_items,</span>
+<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">tool_items   =</span> ranked_items[<span class="dv">1</span><span class="sc">:</span><span class="dv">8</span>],</span>
+<span id="cb46-11"><a href="#cb46-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">short_items  =</span> short_items,</span>
+<span id="cb46-12"><a href="#cb46-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">acc_full18   =</span> <span class="fu">accuracy</span>(fit_all, test),</span>
+<span id="cb46-13"><a href="#cb46-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">acc_demo     =</span> <span class="fu">accuracy</span>(fit_demo, test),</span>
+<span id="cb46-14"><a href="#cb46-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">acc_tool     =</span> <span class="fu">accuracy</span>(fit_tool8, test),</span>
+<span id="cb46-15"><a href="#cb46-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">acc_short    =</span> <span class="fu">accuracy</span>(fit_short, test),</span>
+<span id="cb46-16"><a href="#cb46-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">conf_tool    =</span> <span class="fu">table</span>(<span class="at">predicted =</span> <span class="fu">predict</span>(fit_tool8, <span class="at">newdata =</span> test), <span class="at">actual =</span> test<span class="sc">$</span>segment_name),</span>
+<span id="cb46-17"><a href="#cb46-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">acc_by_k     =</span> acc_by_k,</span>
+<span id="cb46-18"><a href="#cb46-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">n_train      =</span> <span class="fu">nrow</span>(train),</span>
+<span id="cb46-19"><a href="#cb46-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">n_test       =</span> <span class="fu">nrow</span>(test)</span>
+<span id="cb46-20"><a href="#cb46-20" aria-hidden="true" tabindex="-1"></a>), <span class="st">"../data/week3_results.rds"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Next session we turn this into a short client report (a separate Quarto document). Prepare the content here:</p>
+<ol type="1">
+<li><strong>Segment sizes</strong> (table or bar chart).</li>
+<li><strong>Profile heat map</strong>: rerun Step 3 with your names in the columns.</li>
+<li><strong>Personas</strong>: per segment, a name, size, a one-line description, 2 or 3 defining attitudes, and the demographic tilt.</li>
+<li><strong>Typing tool</strong>: the items, accuracy on the hold-out, and a note on which segment is hardest.</li>
+<li><strong>Recommendation</strong>: which 1 or 2 segments to prioritise, and why (size, value, reachability).</li>
+</ol>
+<p>Draft your personas and recommendation below.</p>
+<ul>
+<li></li>
+<li></li>
+<li></li>
+</ul>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
